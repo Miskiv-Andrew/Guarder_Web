@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Production build (в любой папке)
+build/
+dist/
+
+# Testing
+coverage/
+
+# Environment variables (ВАЖНО: не коммитить секреты)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Logs
+*.log
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# IDEs and editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Office temporary files (открытые документы Word/Excel)
+~$*
+
+# Misc
+.eslintcache
+.cache/
