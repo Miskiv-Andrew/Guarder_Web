@@ -1,5 +1,5 @@
 // Общая шапка приложения. Показывается на экранах Live и Поиск (на экране входа её нет).
-// Тексты пока на украинском прямо в коде. На шаге «Языки» заменим их ключами перевода.
+// Все тексты берутся из файлов переводов через функцию t('ключ').
 
 import { Group, Title, Text, Button, ActionIcon, Indicator, Tooltip, ColorSwatch } from '@mantine/core'
 
@@ -12,6 +12,11 @@ import { IconBell, IconLogout, IconExternalLink, IconRadar } from '@tabler/icons
 // useNavigate — хук, который даёт функцию для перехода на другой адрес из кода.
 import { useLocation, useNavigate } from 'react-router'
 
+// useTranslation — хук react-i18next, даёт функцию t для перевода по ключу
+import { useTranslation } from 'react-i18next'
+
+import LanguageSwitcher from './LanguageSwitcher.jsx'
+
 function Header() {
   // location.pathname — путь текущего адреса, например "/live" или "/search"
   const location = useLocation()
@@ -19,11 +24,15 @@ function Header() {
   // navigate("/login") — перейти на экран входа (как клик по ссылке, но из кода)
   const navigate = useNavigate()
 
+  // t('header.logout') вернёт «Вийти» или «Log out» — в зависимости от языка.
+  // Когда язык меняется, React сам перерисует шапку с новыми текстами.
+  const { t } = useTranslation()
+
   // Мы на экране Live? От этого зависит, какую кнопку показывать:
   // на Live — «Відкрити пошук», на Поиске — «Відкрити Live» (задача Е2).
   const isLive = location.pathname === '/live'
   const otherPath = isLive ? '/search' : '/live'
-  const otherLabel = isLive ? 'Відкрити пошук' : 'Відкрити Live'
+  const otherLabel = isLive ? t('header.openSearch') : t('header.openLive')
 
   // ВРЕМЕННЫЕ данные-заглушки. Настоящие появятся на этапе 3 (вход) и 5 (Live).
   const userName = 'Петренко'
@@ -45,14 +54,14 @@ function Header() {
       {/* ЛЕВАЯ ЧАСТЬ: значок и название приложения */}
       <Group gap="xs">
         <IconRadar size={28} color="var(--mantine-primary-color-filled)" />
-        <Title order={3}>Guarder Viewer</Title>
+        <Title order={3}>{t('app.title')}</Title>
       </Group>
 
       {/* ПРАВАЯ ЧАСТЬ: связь, превышения, переход в другую вкладку, пользователь, выход */}
       <Group gap="md">
 
         {/* Индикатор связи с сервером (Б6).
-            Если isConnected — зелёная точка и «Зв'язок є», иначе красная и «Немає зв'язку».
+            Если isConnected — зелёная точка и «есть связь», иначе красная и «нет связи».
             Запись  условие ? А : Б  — «если условие верно, то А, иначе Б».
             ColorSwatch — просто цветной кружок заданного размера. */}
         <Group gap={6}>
@@ -62,7 +71,7 @@ function Header() {
             withShadow={false}
           />
           <Text size="sm" c="dimmed">
-            {isConnected ? "Зв'язок є" : "Немає зв'язку"}
+            {isConnected ? t('header.connected') : t('header.disconnected')}
           </Text>
         </Group>
 
@@ -70,7 +79,7 @@ function Header() {
             Indicator с label — красный кружок с числом в углу колокольчика.
             disabled={exceedCount === 0} — если превышений нет, кружок не показывать.
             Tooltip — подсказка при наведении мыши. */}
-        <Tooltip label="Перевищення">
+        <Tooltip label={t('header.exceedances')}>
           <Indicator
             label={exceedCount}
             size={18}
@@ -79,7 +88,7 @@ function Header() {
           >
             {/* ActionIcon — кнопка-значок. variant="default" — с рамкой.
                 Пока по клику ничего не происходит: список превышений сделаем на этапе 5 */}
-            <ActionIcon variant="default" size="lg" aria-label="Перевищення">
+            <ActionIcon variant="default" size="lg" aria-label={t('header.exceedances')}>
               <IconBell size={20} />
             </ActionIcon>
           </Indicator>
@@ -100,14 +109,17 @@ function Header() {
           {otherLabel}
         </Button>
 
+        {/* Переключатель языка UA / EN (А5) */}
+        <LanguageSwitcher />
+
         {/* Имя вошедшего пользователя */}
         <Text size="sm" fw={500}>{userName}</Text>
 
         {/* Кнопка выхода (А2). onClick — что выполнить по клику.
             Передаём саму функцию handleLogout, без скобок: React вызовет её при клике.
             Если написать handleLogout() со скобками, она выполнилась бы сразу при отрисовке. */}
-        <Tooltip label="Вийти">
-          <ActionIcon variant="default" size="lg" onClick={handleLogout} aria-label="Вийти">
+        <Tooltip label={t('header.logout')}>
+          <ActionIcon variant="default" size="lg" onClick={handleLogout} aria-label={t('header.logout')}>
             <IconLogout size={20} />
           </ActionIcon>
         </Tooltip>

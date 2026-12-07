@@ -2,13 +2,16 @@
 // Пока заготовка. Карту, операторов и поток данных добавим на этапе 5.
 
 import { Container, Title, Text } from '@mantine/core'
+import { useTranslation } from 'react-i18next'
 
 function LivePage() {
+  const { t } = useTranslation()
+
   return (
     <Container py="xl">
-      <Title order={2}>Live — текущая обстановка</Title>
+      <Title order={2}>{t('pages.live.title')}</Title>
       <Text c="dimmed" mt="sm">
-        Здесь будут карта с работающими операторами, их маршруты и превышения.
+        {t('pages.live.description')}
       </Text>
     </Container>
   )

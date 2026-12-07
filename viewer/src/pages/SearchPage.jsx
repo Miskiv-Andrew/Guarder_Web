@@ -2,13 +2,16 @@
 // Пока заготовка. Фильтры, таблицу и карту добавим на этапе 6.
 
 import { Container, Title, Text } from '@mantine/core'
+import { useTranslation } from 'react-i18next'
 
 function SearchPage() {
+  const { t } = useTranslation()
+
   return (
     <Container py="xl">
-      <Title order={2}>Поиск по базе данных</Title>
+      <Title order={2}>{t('pages.search.title')}</Title>
       <Text c="dimmed" mt="sm">
-        Здесь будут фильтры, кнопка «Пошук», таблица результатов и карта.
+        {t('pages.search.description')}
       </Text>
     </Container>
   )

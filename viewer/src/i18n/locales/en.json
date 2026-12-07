@@ -1,0 +1,27 @@
+{
+  "app": {
+    "title": "Guarder Viewer"
+  },
+  "header": {
+    "connected": "Connected",
+    "disconnected": "No connection",
+    "exceedances": "Exceedances",
+    "openSearch": "Open search",
+    "openLive": "Open Live",
+    "logout": "Log out"
+  },
+  "pages": {
+    "login": {
+      "title": "Sign in",
+      "description": "The sign-in form will be here: login, password, language."
+    },
+    "live": {
+      "title": "Live — current situation",
+      "description": "The map with operators working now, their routes and exceedances will be here."
+    },
+    "search": {
+      "title": "Database search",
+      "description": "Filters, the Search button, the results table and the map will be here."
+    }
+  }
+}
