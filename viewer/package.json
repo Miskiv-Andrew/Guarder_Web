@@ -13,6 +13,7 @@
     "@mantine/core": "^9.9.0",
     "@mantine/dates": "^9.9.0",
     "@mantine/hooks": "^9.9.0",
+    "@tabler/icons-react": "^3.55.0",
     "dayjs": "^1.11.23",
     "i18next": "^27.2.11",
     "leaflet": "^1.9.4",
