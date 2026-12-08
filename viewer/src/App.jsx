@@ -22,6 +22,10 @@ import LoginPage from './pages/LoginPage.jsx'
 import LivePage from './pages/LivePage.jsx'
 import SearchPage from './pages/SearchPage.jsx'
 
+
+// Временная страница проверки слоя данных (только для разработки)
+import DevPage from './pages/DevPage.jsx'
+
 function App() {
   return (
     // 1. Тема Mantine — снаружи всего, чтобы действовала на все экраны
@@ -36,6 +40,14 @@ function App() {
         <Routes>
           {/* Экран входа — БЕЗ шапки, поэтому стоит отдельно */}
           <Route path="/login" element={<LoginPage />} />
+
+          
+          {/* Страница /dev — только в режиме разработки.
+              import.meta.env.DEV — true при npm run dev и false в сборке
+              npm run build. Запись {условие && <Route ... />} значит:
+              «добавить маршрут, только если условие истинно».
+              В сборке для пользователей адреса /dev не будет. */}
+          {import.meta.env.DEV && <Route path="/dev" element={<DevPage />} />}
 
           {/* ВЛОЖЕННЫЕ маршруты. У этого Route нет path, только element={<AppLayout />}.
               Это значит: для всех маршрутов внутри него сначала рисуется AppLayout
