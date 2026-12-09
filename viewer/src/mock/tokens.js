@@ -43,12 +43,15 @@ function saveTable(table) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(table))
   } catch {
-    // Хранилище недоступно — таблица проживёт только до F5.
+    // Хранилище недоступно (бывает в очень строгих настройках браузера) —
+    // токены не сохранятся, и mock будет отвечать -2. Для mock это допустимо.
   }
 }
 
-// Таблица в памяти; при каждом изменении сохраняем её в хранилище.
-const table = loadTable()
+// ВАЖНО: таблицу НЕ держим в памяти страницы, а каждый раз читаем
+// заново из localStorage. Иначе у каждой вкладки была бы своя копия:
+// вкладка 2 удалила токен при выходе, а вкладка 1 со старой копией
+// при следующей записи вернула бы его обратно.
 
 // Выдать новый токен для пользователя с логином login.
 export function createToken(login) {
@@ -56,6 +59,7 @@ export function createToken(login) {
   // даёт случайную строку вида '3b241101-e2bb-4255-8caf-4136c566a962'.
   // Подобрать такую строку перебором невозможно.
   const token = crypto.randomUUID()
+  const table = loadTable()
   table[token] = { login, expiresAt: Date.now() + TOKEN_LIFETIME_SEC * 1000 }
   saveTable(table)
   return token
@@ -64,7 +68,7 @@ export function createToken(login) {
 // Найти токен. Возвращает логин владельца или null,
 // если такого токена нет или его срок истёк.
 export function findToken(token) {
-  const entry = table[token]
+  const entry = loadTable()[token]
   if (!entry || entry.expiresAt <= Date.now()) {
     return null
   }
@@ -73,6 +77,7 @@ export function findToken(token) {
 
 // Продлить токен ещё на TOKEN_LIFETIME_SEC (это делает ping).
 export function extendToken(token) {
+  const table = loadTable()
   if (table[token]) {
     table[token].expiresAt = Date.now() + TOKEN_LIFETIME_SEC * 1000
     saveTable(table)
@@ -83,6 +88,7 @@ export function extendToken(token) {
 // Отзывается только этот токен — другие входы того же
 // пользователя (другой компьютер) продолжают работать.
 export function revokeToken(token) {
+  const table = loadTable()
   delete table[token]
   saveTable(table)
 }

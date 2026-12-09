@@ -10,11 +10,24 @@
     "openLive": "Open Live",
     "logout": "Log out"
   },
+  "loading": {
+    "checking": "Checking sign-in…",
+    "noConnection": "No connection to the server",
+    "retry": "Retry"
+  },
+  "login": {
+    "title": "Sign in",
+    "login": "Login",
+    "password": "Password",
+    "submit": "Sign in",
+    "errors": {
+      "wrongCredentials": "Wrong login or password",
+      "noAccess": "This account has no access to Viewer",
+      "noConnection": "No connection to the server. Please try later",
+      "unknown": "Sign-in error (code {{code}})"
+    }
+  },
   "pages": {
-    "login": {
-      "title": "Sign in",
-      "description": "The sign-in form will be here: login, password, language."
-    },
     "live": {
       "title": "Live — current situation",
       "description": "The map with operators working now, their routes and exceedances will be here."

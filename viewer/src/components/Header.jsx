@@ -10,19 +10,31 @@ import { IconBell, IconLogout, IconExternalLink, IconRadar } from '@tabler/icons
 // Хук — специальная функция React, имя всегда начинается с use.
 // Вызывать хуки можно только внутри компонента, в самом его начале.
 // useNavigate — хук, который даёт функцию для перехода на другой адрес из кода.
-import { useLocation, useNavigate } from 'react-router'
+// import { useLocation, useNavigate } from 'react-router'
+
+// useLocation — «хук» React Router: возвращает текущий адрес.
+// Хук — специальная функция React, имя всегда начинается с use.
+// Вызывать хуки можно только внутри компонента, в самом его начале.
+import { useLocation } from 'react-router'
 
 // useTranslation — хук react-i18next, даёт функцию t для перевода по ключу
 import { useTranslation } from 'react-i18next'
 
 import LanguageSwitcher from './LanguageSwitcher.jsx'
 
+
+// useAuth — кто вошёл и функция выхода (см. src/auth)
+import { useAuth } from '../auth/useAuth.js'
+
 function Header() {
   // location.pathname — путь текущего адреса, например "/live" или "/search"
   const location = useLocation()
 
   // navigate("/login") — перейти на экран входа (как клик по ссылке, но из кода)
-  const navigate = useNavigate()
+  // const navigate = useNavigate()
+  
+  // user — кто вошёл ({ id, name, role }), logout — функция выхода
+  const { user, logout } = useAuth()
 
   // t('header.logout') вернёт «Вийти» или «Log out» — в зависимости от языка.
   // Когда язык меняется, React сам перерисует шапку с новыми текстами.
@@ -35,15 +47,27 @@ function Header() {
   const otherLabel = isLive ? t('header.openSearch') : t('header.openLive')
 
   // ВРЕМЕННЫЕ данные-заглушки. Настоящие появятся на этапе 3 (вход) и 5 (Live).
-  const userName = 'Петренко'
-  const isConnected = true      // есть ли связь с сервером (Б6)
-  const exceedCount = 3         // сколько новых превышений (Б5)
+  // const userName = 'Петренко'
+  // const isConnected = true      // есть ли связь с сервером (Б6)
+  // const exceedCount = 3         // сколько новых превышений (Б5)
 
   // Что делать по кнопке «Вийти». Пока просто переходим на экран входа.
   // На этапе 3 здесь добавится запрос logout к серверу и очистка токена.
+  // function handleLogout() {
+  //   navigate('/login')
+  // }
+
+  // ВРЕМЕННЫЕ данные-заглушки. Настоящие появятся на этапе Live.
+  const isConnected = true      // есть ли связь с сервером (Б6)
+  const exceedCount = 3         // сколько новых превышений (Б5)
+
+  // Кнопка «Вийти»: logout() сообщает серверу, стирает токен
+  // и выводит из всех вкладок. На экран входа переводить не нужно:
+  // RequireAuth увидит, что пользователь вышел, и сделает это сам.
   function handleLogout() {
-    navigate('/login')
+    logout()
   }
+
 
   return (
     // Group — ставит элементы в ряд.
@@ -113,7 +137,8 @@ function Header() {
         <LanguageSwitcher />
 
         {/* Имя вошедшего пользователя */}
-        <Text size="sm" fw={500}>{userName}</Text>
+        {/* <Text size="sm" fw={500}>{userName}</Text> */}
+        <Text size="sm" fw={500}>{user.name}</Text>
 
         {/* Кнопка выхода (А2). onClick — что выполнить по клику.
             Передаём саму функцию handleLogout, без скобок: React вызовет её при клике.
