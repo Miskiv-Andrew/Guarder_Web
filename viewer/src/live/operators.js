@@ -31,17 +31,29 @@ export const STATE_COLOR = {
   waiting: 'var(--gv-operator-lost)',
 }
 
+// Время сервера «сейчас», в миллисекундах.
+// offsetMs — насколько часы сервера отличаются от часов компьютера
+// (считается в useLiveData по server_time). Так время считается
+// по серверу, а не по часам руководителя, которые могут спешить
+// или отставать (так записано в документе API).
+export function serverNow(offsetMs) {
+  return Date.now() + offsetMs
+}
+
+// Миллисекунды -> строка времени в формате сервера «2026-12-07 10:15:30».
+export function toServerTime(ms) {
+  return dayjs(ms).format('YYYY-MM-DD HH:mm:ss')
+}
+
 // Вычислить состояние одной сессии.
-//   session    — элемент sessions из ответа session/active;
-//   serverTime — server_time из того же ответа;
-//   threshold  — действующий порог (из settings при входе).
+//   session   — сессия (из session/active, обновляется потоком);
+//   nowMs     — время сервера «сейчас», миллисекунды;
+//   threshold — действующий порог (из settings при входе).
 //
-// Время считаем от server_time, а не от часов компьютера:
-// часы руководителя могут спешить или отставать (так записано в API).
 // dayjs(строка) — разобрать строку «2026-12-07 10:15:30» в дату;
 // diff(..., 'minute') — разница в целых минутах.
-export function operatorState(session, serverTime, threshold) {
-  const now = dayjs(serverTime)
+export function operatorState(session, nowMs, threshold) {
+  const now = dayjs(nowMs)
 
   // Измерений ещё нет.
   if (!session.last) {
@@ -65,4 +77,13 @@ export function operatorState(session, serverTime, threshold) {
 // Есть ли у последнего измерения координаты (может не быть GPS).
 export function hasPosition(session) {
   return session.last != null && session.last.lat != null && session.last.lon != null
+}
+
+// Где показать оператора на карте: { lat, lon } или null.
+// Если в последнем измерении нет GPS, оператор остаётся на последнем
+// ИЗВЕСТНОМ месте (session.pos, его запоминает useLiveData),
+// а не пропадает с карты.
+export function markerPosition(session) {
+  if (hasPosition(session)) return { lat: session.last.lat, lon: session.last.lon }
+  return session.pos ?? null
 }

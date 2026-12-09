@@ -39,7 +39,11 @@
     "lost": "немає даних {{minutes}} хв",
     "noDataYet": "немає даних",
     "waiting": "очікування першого вимірювання",
-    "noGps": "немає GPS"
+    "noGps": "немає GPS",
+    "route": "Маршрут",
+    "period30m": "30 хв",
+    "period1h": "1 год",
+    "periodAll": "Уся зміна"
   },
   "pages": {
     "search": {

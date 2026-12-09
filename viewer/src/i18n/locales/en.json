@@ -39,7 +39,11 @@
     "lost": "no data for {{minutes}} min",
     "noDataYet": "no data",
     "waiting": "waiting for the first measurement",
-    "noGps": "no GPS"
+    "noGps": "no GPS",
+    "route": "Route",
+    "period30m": "30 min",
+    "period1h": "1 h",
+    "periodAll": "Whole shift"
   },
   "pages": {
     "search": {

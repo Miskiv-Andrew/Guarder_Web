@@ -12,3 +12,13 @@
 .gv-marker-waiting {
   fill: var(--gv-operator-lost);
 }
+
+/* Маршрут выбранного оператора: линия цвета темы. */
+.gv-track {
+  stroke: var(--mantine-primary-color-filled);
+}
+
+/* Точки маршрута с превышением порога. */
+.gv-track-exceed {
+  fill: var(--gv-level-danger);
+}

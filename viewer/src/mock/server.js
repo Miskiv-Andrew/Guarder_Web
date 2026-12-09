@@ -6,13 +6,16 @@
 // в src/api/config.js ставим USE_MOCK = false, и экраны
 // переделывать не нужно.
 //
-// Сейчас реализованы эндпойнты №1–6:
-//   login, logout, device/list, ping, user/directory, session/active.
+// Сейчас реализованы эндпойнты №1–8:
+//   login, logout, device/list, ping, user/directory, session/active,
+//   live/stream (функция mockOpenStream ниже), session/track.
 // Остальные отвечают -7 «не реализован» — добавим на своих этапах.
 // =============================================================
 
 import { ENDPOINTS } from '../api/config.js'
 import { ACCOUNTS, EMPLOYEES, DEVICES, SESSIONS, THRESHOLD, formatTime } from './data.js'
+import { ensureLiveRunning, currentEventId, eventsAfter, subscribe } from './live.js'
+import { isMockOffline } from './offline.js'
 import {
   TOKEN_LIFETIME_SEC,
   createToken,
@@ -131,6 +134,9 @@ function sessionActive(body) {
   const auth = authorize(body)
   if (auth.error) return auth.error
 
+  // Live открыли — запускаем «жизнь» (новые измерения, смены).
+  ensureLiveRunning()
+
   // Открытая сессия — та, у которой нет времени закрытия.
   const sessions = SESSIONS.filter((s) => s.closed_at === null).map((s) => {
     // Последнее измерение сессии; .at(-1) — последний элемент массива.
@@ -156,13 +162,30 @@ function sessionActive(body) {
   return {
     status: 0,
     server_time: formatTime(Date.now()),
-    // Номер последнего события для потока live (№7).
-    // Поток сделаем во второй части этапа Live; пока 0.
-    last_event_id: 0,
+    // Номер последнего события: с него Viewer подключится к потоку (№7).
+    last_event_id: currentEventId(),
     sessions,
   }
 }
 
+// №8. Маршрут сессии: точки по времени, начиная с from (или все).
+function sessionTrack(body) {
+  const auth = authorize(body)
+  if (auth.error) return auth.error
+
+  const session = SESSIONS.find((s) => s.session_id === body.session_id)
+  if (!session) {
+    return { status: -4, message: 'session not found' }
+  }
+
+  // from — строка времени или null. Строки «ГГГГ-ММ-ДД ЧЧ:ММ:СС»
+  // можно сравнивать как текст: порядок букв совпадает с порядком времени.
+  const points = session.points
+    .map((p) => ({ id: p.id, lat: p.lat, lon: p.lon, value: p.value, time: formatTime(p.time) }))
+    .filter((p) => body.from == null || p.time >= body.from)
+
+  return { status: 0, session_id: session.session_id, points }
+}
 
 // ---------------- Таблица обработчиков ----------------
 // «адрес эндпойнта -> функция-обработчик».
@@ -175,6 +198,7 @@ const handlers = {
   [ENDPOINTS.PING]: ping,
   [ENDPOINTS.USER_DIRECTORY]: userDirectory,
   [ENDPOINTS.SESSION_ACTIVE]: sessionActive,
+  [ENDPOINTS.SESSION_TRACK]: sessionTrack,
 }
 
 // Обработать запрос: найти обработчик по адресу и вызвать его.
@@ -187,4 +211,81 @@ export async function mockRequest(endpoint, body) {
   }
 
   return handler(body)
+}
+
+// =============================================================
+// №7. Поток live (mock).
+//
+// Настоящий сервер держит соединение открытым и пишет в него
+// строки JSON. Здесь то же самое, но без сети:
+//   onLine(строка)    — «пришла строка» (одно событие);
+//   onClose(ответ)    — поток закрылся: ответ — JSON-ошибка
+//                       ДО начала потока ({ status: -2 } / { status: -4 }),
+//                       или null — связь оборвалась.
+// Возвращает функцию «закрыть поток» (Viewer ушёл с экрана Live).
+// =============================================================
+
+// Служебная строка «я на связи», если событий нет (как в документе API).
+const STREAM_PING_MS = 30 * 1000
+
+// Как часто mock проверяет, не включён ли «обрыв связи» (/dev).
+const OFFLINE_CHECK_MS = 1000
+
+export function mockOpenStream(body, { onLine, onClose }) {
+  let closed = false
+  let unsubscribe = () => {}
+  let pingTimer = null
+  let offlineTimer = null
+
+  function stop() {
+    closed = true
+    unsubscribe()
+    clearInterval(pingTimer)
+    clearInterval(offlineTimer)
+  }
+
+  // Ответ приходит не мгновенно — как по сети.
+  setTimeout(() => {
+    if (closed) return
+
+    if (isMockOffline()) {
+      stop()
+      onClose(null)
+      return
+    }
+
+    // Ошибки — обычным JSON-ответом до начала потока.
+    const auth = authorize(body)
+    if (auth.error) {
+      stop()
+      onClose(auth.error)
+      return
+    }
+    ensureLiveRunning()
+    const missed = eventsAfter(body.last_event_id)
+    if (missed === null) {
+      stop()
+      onClose({ status: -4, message: 'last_event_id too old' })
+      return
+    }
+
+    // 1. Сначала — всё, что Viewer пропустил после last_event_id.
+    missed.forEach((event) => onLine(JSON.stringify(event)))
+
+    // 2. Дальше — новые события по мере появления.
+    unsubscribe = subscribe((event) => onLine(JSON.stringify(event)))
+
+    // 3. Служебный ping раз в 30 секунд.
+    pingTimer = setInterval(() => onLine(JSON.stringify({ type: 'ping' })), STREAM_PING_MS)
+
+    // 4. Включили «обрыв связи» — поток рвётся.
+    offlineTimer = setInterval(() => {
+      if (isMockOffline()) {
+        stop()
+        onClose(null)
+      }
+    }, OFFLINE_CHECK_MS)
+  }, 300)
+
+  return stop
 }

@@ -1,0 +1,18 @@
+// =============================================================
+// Хук useNow — текущее время, которое обновляется само каждые
+// intervalMs. Нужен, чтобы подписи «5 хв тому» и «немає даних»
+// менялись со временем, даже если новых данных нет.
+// =============================================================
+
+import { useEffect, useState } from 'react'
+
+export function useNow(intervalMs) {
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), intervalMs)
+    return () => clearInterval(id)
+  }, [intervalMs])
+
+  return now
+}

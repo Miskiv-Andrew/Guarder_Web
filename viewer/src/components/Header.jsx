@@ -20,6 +20,10 @@ import LanguageSwitcher from './LanguageSwitcher.jsx'
 // useAuth — кто вошёл и функция выхода (см. src/auth)
 import { useAuth } from '../auth/useAuth.js'
 
+
+// useConnected — есть ли связь с сервером (см. src/api/connection.js)
+import { useConnected } from '../api/connection.js'
+
 function Header() {
   // location.pathname — путь текущего адреса, например "/live" или "/search"
   const location = useLocation()
@@ -40,9 +44,11 @@ function Header() {
   const otherPath = isLive ? '/search' : '/live'
   const otherLabel = isLive ? t('header.openSearch') : t('header.openLive')
 
-  // ВРЕМЕННЫЕ данные-заглушки. Настоящие появятся на этапе Live.
-  const isConnected = true      // есть ли связь с сервером (Б6)
-  const exceedCount = 3         // сколько новых превышений (Б5)
+  // Есть ли связь с сервером (Б6): меняют apiRequest и поток live.
+  const isConnected = useConnected()
+
+  // ВРЕМЕННАЯ заглушка: счётчик новых превышений (Б5) — на этапе превышений.
+  const exceedCount = 3
 
   // Кнопка «Вийти»: logout() сообщает серверу, стирает токен
   // и выводит из всех вкладок. На экран входа переводить не нужно:

@@ -29,6 +29,7 @@ import {
 import { apiRequest, ApiError } from '../api/client.js'
 import { ENDPOINTS, USE_MOCK } from '../api/config.js'
 import { getToken, saveToken, clearToken } from '../api/tokenStorage.js'
+import { isMockOffline, setMockOffline } from '../mock/offline.js'
 
 function DevPage() {
   // Поля формы входа. Сразу заполнены учётной записью руководителя.
@@ -42,6 +43,15 @@ function DevPage() {
 
   // true, пока ждём ответ: кнопки в это время неактивны.
   const [loading, setLoading] = useState(false)
+
+    // Включён ли в mock «обрыв связи».
+  const [offline, setOffline] = useState(isMockOffline())
+
+  // Переключить «обрыв связи» (действует сразу во всех вкладках).
+  function toggleOffline() {
+    setMockOffline(!offline)
+    setOffline(!offline)
+  }
 
   // Результат последнего запроса (что показать в нижнем блоке).
   // null — ещё ничего не вызывали.
@@ -116,6 +126,19 @@ function DevPage() {
             {USE_MOCK ? 'MOCK' : 'SERVER'}
           </Badge>
         </Group>
+
+        {/* ---- Имитация обрыва связи (только mock) ---- */}
+        <Paper withBorder p="md">
+          <Group>
+            <Button color={offline ? 'green' : 'red'} onClick={toggleOffline}>
+              {offline ? 'Відновити зв\'язок' : 'Обірвати зв\'язок'}
+            </Button>
+            <Text size="sm">
+              Mock: зв'язок із сервером — <b>{offline ? 'НЕМАЄ' : 'є'}</b>
+            </Text>
+          </Group>
+        </Paper>
+
 
         {/* ---- Вход ---- */}
         <Paper withBorder p="md">

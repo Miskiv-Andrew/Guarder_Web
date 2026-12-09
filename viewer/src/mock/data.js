@@ -274,7 +274,11 @@ function generate() {
       lastPoint = now
     }
 
-    sessions.push(createSession(employee, device, start, lastPoint, false))
+    const session = createSession(employee, device, start, lastPoint, false)
+    // «Потерянный» оператор и дальше молчит: поток Live (live.js)
+    // не будет присылать ему новые измерения.
+    session.silent = index === 0
+    sessions.push(session)
   })
 
   // --- Номера сессий и измерений ---
@@ -314,6 +318,57 @@ export const SESSIONS = generated.sessions
 
 // Все измерения, по времени.
 export const MEASUREMENTS = generated.measurements
+
+// ---------------- Продолжение данных в реальном времени ----------------
+// Эти функции вызывает mock/live.js: «приборы» продолжают присылать
+// измерения, смены начинаются и заканчиваются, пока страница открыта.
+
+// Новое измерение открытой сессии в момент timeMs.
+// Пешеход делает шаг с прошлого измерения (или с начала смены).
+// Возвращает новое измерение (уже добавленное в сессию и в MEASUREMENTS).
+export function addLiveMeasurement(session, timeMs) {
+  const prevTime = session.points.at(-1)?.time ?? session.started_at
+  stepWalker(session.walker, (timeMs - prevTime) / 1000)
+  const noGps = rnd.chance(0.01)
+  const point = {
+    // Номер — следующий после последнего измерения в базе.
+    id: (MEASUREMENTS.at(-1)?.id ?? 5000) + 1,
+    session_id: session.session_id,
+    user_id: session.user_id,
+    serial: session.serial,
+    time: timeMs,
+    lat: noGps ? null : round(session.walker.lat, 6),
+    lon: noGps ? null : round(session.walker.lon, 6),
+    value: levelAt(session.walker.lat, session.walker.lon, session.background),
+  }
+  session.points.push(point)
+  MEASUREMENTS.push(point)
+  session.max_value = Math.max(session.max_value ?? 0, point.value)
+  return point
+}
+
+// Начать новую смену в момент timeMs. Возвращает новую сессию.
+export function startLiveSession(employee, device, timeMs) {
+  const session = {
+    session_id: SESSIONS.at(-1).session_id + 1,
+    user_id: employee.id,
+    serial: device.serial,
+    started_at: timeMs,
+    closed_at: null,
+    points: [],
+    walker: createWalker(),
+    background: rnd.between(0.1, 0.16),
+    max_value: null,
+    silent: false,
+  }
+  SESSIONS.push(session)
+  return session
+}
+
+// Генератор случайных чисел — тот же, что для архива (live.js
+// решает с его помощью, кому начать или закончить смену).
+export { rnd }
+
 
 // Краткая сводка — чтобы глазами проверить, что получилось.
 export const STATS = {

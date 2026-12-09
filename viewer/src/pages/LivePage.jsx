@@ -1,19 +1,33 @@
 // Экран текущей обстановки (адрес /live).
-// Слева — список операторов в работе, справа — карта.
+// Слева — список операторов в работе и выбор периода маршрута,
+// справа — карта.
 //
-// Данные: запрос session/active (кто сейчас в работе и где).
-// Пока они загружаются при открытии экрана и по кнопке «Оновити».
-// Обновление в реальном времени (поток live) — во второй части этапа.
+// Данные приходят в реальном времени (хук useLiveData: снимок +
+// поток). У выбранного оператора на карте — маршрут (хук useTrack).
 
-import { useEffect, useState } from 'react'
-import { Box, Flex, Group, Title, ActionIcon, Tooltip, Text, Loader, Center, Alert, ScrollArea } from '@mantine/core'
+import { useState } from 'react'
+import {
+  Box,
+  Flex,
+  Group,
+  Title,
+  ActionIcon,
+  Tooltip,
+  Text,
+  Loader,
+  Center,
+  Alert,
+  ScrollArea,
+  SegmentedControl,
+} from '@mantine/core'
 import { IconRefresh, IconAlertCircle } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 
-import { apiRequest } from '../api/client.js'
-import { ENDPOINTS } from '../api/config.js'
 import { useAuth } from '../auth/useAuth.js'
 import { operatorState, OPERATOR_STATE } from '../live/operators.js'
+import { useLiveData } from '../live/useLiveData.js'
+import { useTrack } from '../live/useTrack.js'
+import { useNow } from '../live/useNow.js'
 import OperatorList from '../components/live/OperatorList.jsx'
 import LiveMap from '../components/live/LiveMap.jsx'
 
@@ -25,52 +39,38 @@ const STATE_ORDER = {
   [OPERATOR_STATE.WAITING]: 3,
 }
 
+// Как часто пересчитывать «N хв тому» и «немає даних», миллисекунды.
+const CLOCK_TICK_MS = 15 * 1000
+
 function LivePage() {
   const { t } = useTranslation()
   const { settings } = useAuth() // settings.threshold — действующий порог
 
-  const [data, setData] = useState(null) // ответ session/active
-  const [error, setError] = useState(null) // ошибка загрузки или null
-  const [loading, setLoading] = useState(true) // идёт загрузка
-  const [reloadKey, setReloadKey] = useState(0) // +1 — загрузить заново
+  // Данные в реальном времени.
+  const { sessions, trails, offsetMs, error, loading, reload } = useLiveData()
+
+  // Текущее время, обновляется каждые 15 секунд.
+  const now = useNow(CLOCK_TICK_MS)
+
   const [selectedId, setSelectedId] = useState(null) // выбранный оператор
+  const [period, setPeriod] = useState('1h') // период маршрута (Б2)
 
-  // Загрузка данных: при открытии экрана и при каждом изменении reloadKey.
-  useEffect(() => {
-    let cancelled = false
-
-    async function load() {
-      try {
-        const response = await apiRequest(ENDPOINTS.SESSION_ACTIVE)
-        if (cancelled) return
-        setData(response)
-        setError(null)
-      } catch (err) {
-        // -2 обрабатывает AuthProvider (выход на вход) — здесь не показываем.
-        if (!cancelled && !err.isInvalidToken) setError(err)
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    }
-
-    load()
-    return () => {
-      cancelled = true
-    }
-  }, [reloadKey])
-
-  // Кнопка «Оновити».
-  function reload() {
-    setLoading(true)
-    setReloadKey((key) => key + 1)
+  // Маршрут выбранного: загруженный с сервера + новые точки из потока.
+  const track = useTrack(selectedId, period, offsetMs)
+  let trackPoints = null
+  if (track) {
+    const lastTime = track.points.at(-1)?.time ?? ''
+    // Из потока берём только точки новее последней загруженной.
+    const fresh = (trails[selectedId] ?? []).filter((p) => p.time > lastTime)
+    trackPoints = [...track.points, ...fresh]
   }
 
-  // Из «сырых» сессий — операторы с вычисленным состоянием, по порядку.
-  // ...operatorState(...) добавляет поля state и minutesAgo.
-  const operators = (data?.sessions ?? [])
+  // Из сессий — операторы с вычисленным состоянием, по порядку.
+  // now + offsetMs — «сейчас» по часам сервера.
+  const operators = (sessions ?? [])
     .map((session) => ({
       session,
-      ...operatorState(session, data.server_time, settings.threshold),
+      ...operatorState(session, now + offsetMs, settings.threshold),
     }))
     .sort(
       (a, b) =>
@@ -81,22 +81,39 @@ function LivePage() {
   return (
     // Высота — всё окно минус шапка (--app-shell-header-height задаёт AppShell).
     <Flex h="calc(100dvh - var(--app-shell-header-height))">
-      {/* ---- Левая панель: список ---- */}
+      {/* ---- Левая панель ---- */}
       <Flex
         direction="column"
         w={360}
         style={{ borderRight: '1px solid var(--mantine-color-default-border)' }}
       >
-        <Group justify="space-between" px="md" py="sm">
+        <Group justify="space-between" px="md" pt="sm">
           <Title order={5}>
             {t('live.operators')}
-            {data && ` (${operators.length})`}
+            {sessions && ` (${operators.length})`}
           </Title>
           <Tooltip label={t('live.refresh')}>
             <ActionIcon variant="default" onClick={reload} loading={loading} aria-label={t('live.refresh')}>
               <IconRefresh size={18} />
             </ActionIcon>
           </Tooltip>
+        </Group>
+
+        {/* Период маршрута выбранного оператора (Б2) */}
+        <Group gap="xs" px="md" py="sm" wrap="nowrap">
+          <Text size="sm" c="dimmed">
+            {t('live.route')}:
+          </Text>
+          <SegmentedControl
+            size="xs"
+            value={period}
+            onChange={setPeriod}
+            data={[
+              { value: '30m', label: t('live.period30m') },
+              { value: '1h', label: t('live.period1h') },
+              { value: 'all', label: t('live.periodAll') },
+            ]}
+          />
         </Group>
 
         {error && (
@@ -106,14 +123,14 @@ function LivePage() {
         )}
 
         {/* ScrollArea — своя прокрутка списка; flex={1} — занять остаток высоты */}
-        <ScrollArea flex={1}>
-          {!data && loading && (
+        <ScrollArea flex={1} style={{ borderTop: '1px solid var(--mantine-color-default-border)' }}>
+          {!sessions && loading && (
             <Center py="xl">
               <Loader size="sm" />
             </Center>
           )}
-          {data && operators.length === 0 && (
-            <Text c="dimmed" size="sm" px="md">
+          {sessions && operators.length === 0 && (
+            <Text c="dimmed" size="sm" p="md">
               {t('live.empty')}
             </Text>
           )}
@@ -128,7 +145,13 @@ function LivePage() {
 
       {/* ---- Справа: карта на всё оставшееся место ---- */}
       <Box flex={1}>
-        <LiveMap operators={operators} selectedId={selectedId} onSelect={setSelectedId} />
+        <LiveMap
+          operators={operators}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          track={trackPoints}
+          threshold={settings.threshold}
+        />
       </Box>
     </Flex>
   )

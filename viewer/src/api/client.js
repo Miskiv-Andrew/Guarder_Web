@@ -11,13 +11,18 @@
 //       2) HTTP-статус 200;
 //       3) в JSON  status: 0.
 //
-// Поток live (№7) и выгрузка CSV (№12) отвечают не обычным JSON,
-// для них позже будут отдельные функции.
+// Поток live (№7) отвечает не обычным JSON — он в api/stream.js.
+// Выгрузке CSV (№12) тоже будет нужна отдельная функция.
+//
+// Заодно apiRequest сообщает индикатору связи в шапке (connection.js),
+// пришёл ли ответ.
 // =============================================================
 
 import { USE_MOCK, API_BASE_URL, REQUEST_TIMEOUT_MS, MOCK_DELAY_MS } from './config.js'
 import { getToken } from './tokenStorage.js'
 import { mockRequest } from '../mock/server.js'
+import { isMockOffline } from '../mock/offline.js'
+import { setConnected } from './connection.js'
 
 // Виды ошибок. По виду экран решает, что показать пользователю.
 export const ERROR_KIND = {
@@ -41,7 +46,11 @@ export function setInvalidTokenHandler(handler) {
   invalidTokenHandler = handler
 }
 
-
+// Сообщить о -2 (используют apiRequest и поток live).
+// ?.() — «вызвать, если функция задана».
+export function reportInvalidToken() {
+  invalidTokenHandler?.()
+}
 
 // Ошибка запроса. Это обычная ошибка JavaScript (Error) с доп. полями:
 //   kind       — вид ошибки (из ERROR_KIND);
@@ -85,9 +94,20 @@ export async function apiRequest(endpoint, body = {}, { withToken = true } = {})
   const requestBody = withToken ? { ...body, token: getToken() } : body
 
   // Отправляем туда, куда указывает переключатель в config.js.
-  const json = USE_MOCK
-    ? await sendToMock(endpoint, requestBody)
-    : await sendToServer(endpoint, requestBody)
+  let json
+  try {
+    json = USE_MOCK
+      ? await sendToMock(endpoint, requestBody)
+      : await sendToServer(endpoint, requestBody)
+  } catch (error) {
+    // Нет связи или таймаут — погасить индикатор связи в шапке.
+    if (error.kind === ERROR_KIND.NETWORK || error.kind === ERROR_KIND.TIMEOUT) {
+      setConnected(false)
+    }
+    throw error
+  }
+  // Ответ пришёл — связь есть.
+  setConnected(true)
 
   // Шаг 3: смотрим status в JSON.
   // typeof ... !== 'number' — поля status нет или там не число:
@@ -97,9 +117,8 @@ export async function apiRequest(endpoint, body = {}, { withToken = true } = {})
   }
   if (json.status !== 0) {
     // -2 на запрос с токеном — сообщить AuthProvider (он выведет на вход).
-    // ?.() — «вызвать, если функция задана».
     if (json.status === -2 && withToken) {
-      invalidTokenHandler?.()
+      reportInvalidToken()
     }
     throw new ApiError(ERROR_KIND.API, { status: json.status, message: json.message })
   }
@@ -159,6 +178,11 @@ async function sendToServer(endpoint, body) {
 async function sendToMock(endpoint, body) {
   // Пауза: new Promise + setTimeout — «подождать N миллисекунд».
   await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS))
+
+  // Включён «обрыв связи» (кнопка на /dev) — как будто сервер недоступен.
+  if (isMockOffline()) {
+    throw new ApiError(ERROR_KIND.NETWORK, { message: 'mock: нет связи' })
+  }
 
   const requestCopy = JSON.parse(JSON.stringify(body))
   const response = await mockRequest(endpoint, requestCopy)
