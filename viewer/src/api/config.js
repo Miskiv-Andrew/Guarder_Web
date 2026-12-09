@@ -40,3 +40,12 @@ export const ENDPOINTS = {
   MEASUREMENTS_GET: '/api/measurements/get', // №11
   MEASUREMENTS_EXPORT: '/api/measurements/export', // №12
 }
+
+// Подложка карты (обе вкладки: Live и Поиск). Leaflet подставляет в адрес
+// масштаб {z} и номер «плитки» {x}/{y}. Сменить поставщика карт —
+// поменять эти две строки (адрес и подпись об авторстве).
+// Сейчас — бесплатный сервер OpenStreetMap: для разработки достаточно,
+// для рабочего использования поставщика выберет заказчик.
+export const MAP_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+export const MAP_TILE_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'

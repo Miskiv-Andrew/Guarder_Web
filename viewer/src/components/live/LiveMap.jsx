@@ -21,14 +21,12 @@ import { MapContainer, TileLayer, CircleMarker, Polyline, Tooltip, useMap } from
 
 import { markerPosition } from '../../live/operators.js'
 
+// Адрес подложки карты — общий для обеих вкладок, в config.js.
+import { MAP_TILE_URL, MAP_TILE_ATTRIBUTION } from '../../api/config.js'
+
 // Центр Львова и масштаб по умолчанию — пока нет ни одного оператора.
 const LVIV_CENTER = [49.8397, 24.0297]
 const DEFAULT_ZOOM = 13
-
-// Подложка OpenStreetMap: бесплатные карты, нужна только подпись-атрибуция.
-// {z}/{x}/{y} — масштаб и номер «плитки»; Leaflet подставит сам.
-const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-const TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 
 // --- Вспомогательный компонент: следить за размером карты. ---
 // Leaflet сам замечает только изменение размера ОКНА. Если меняется
@@ -120,7 +118,7 @@ function LiveMap({ operators, selectedId, onSelect, track, threshold }) {
     // style height: 100% — карта на всю высоту отведённого ей места.
     // У Leaflet обязательно должна быть высота, иначе карта будет 0 пикселей.
     <MapContainer center={LVIV_CENTER} zoom={DEFAULT_ZOOM} style={{ height: '100%' }}>
-      <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} />
+      <TileLayer url={MAP_TILE_URL} attribution={MAP_TILE_ATTRIBUTION} />
 
       <KeepSizeInSync />
       <FitToOperators positions={positions} />

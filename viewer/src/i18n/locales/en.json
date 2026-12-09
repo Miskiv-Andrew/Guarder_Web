@@ -87,7 +87,8 @@
       "noPeriod": "Set the period: from and to",
       "badPeriod": "The period starts after it ends",
       "lists": "Failed to load employee and device lists",
-      "search": "Search failed"
+      "search": "Search failed",
+      "details": "Failed to load measurement details"
     }
   }
 }

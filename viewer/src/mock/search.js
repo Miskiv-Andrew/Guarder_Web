@@ -121,3 +121,77 @@ export function toListItem(m) {
     session_id: m.session_id,
   }
 }
+
+
+// ---------------- Карта (№10): точки и группы ----------------
+
+// Если в видимой области точек не больше этого — отдаём все точки,
+// иначе объединяем близкие в группы.
+const MAP_MAX_POINTS = 300
+
+// Размер ячейки группировки — примерно столько пикселей на экране.
+const CLUSTER_CELL_PX = 60
+
+// Правильная ли видимая область { south, west, north, east }.
+export function validBounds(b) {
+  return (
+    b != null &&
+    ['south', 'west', 'north', 'east'].every((k) => typeof b[k] === 'number') &&
+    b.south <= b.north &&
+    b.west <= b.east
+  )
+}
+
+// Точки и группы для карты.
+//   found  — найденные по фильтрам измерения;
+//   bounds — видимая область; zoom — масштаб карты.
+// Возвращает { points, clusters } — как в ответе №10.
+export function mapPointsAndClusters(found, bounds, zoom) {
+  // Только с GPS и в видимой области.
+  const visible = found.filter(
+    (m) =>
+      m.lat != null &&
+      m.lon != null &&
+      m.lat >= bounds.south &&
+      m.lat <= bounds.north &&
+      m.lon >= bounds.west &&
+      m.lon <= bounds.east,
+  )
+
+  const toPoint = (m) => ({ id: m.id, lat: m.lat, lon: m.lon, value: m.value })
+  if (visible.length <= MAP_MAX_POINTS) {
+    return { points: visible.map(toPoint), clusters: [] }
+  }
+
+  // Сетка: при масштабе zoom весь мир (360° долготы) — 256 * 2^zoom пикселей.
+  // Ячейка — CLUSTER_CELL_PX пикселей, переведённых в градусы.
+  const cellDeg = (360 / (256 * 2 ** zoom)) * CLUSTER_CELL_PX
+  const cells = new Map() // «номер ячейки» -> измерения в ней
+  for (const m of visible) {
+    const key = `${Math.floor(m.lat / cellDeg)}:${Math.floor(m.lon / cellDeg)}`
+    if (!cells.has(key)) cells.set(key, [])
+    cells.get(key).push(m)
+  }
+
+  const points = []
+  const clusters = []
+  for (const list of cells.values()) {
+    // Одна точка в ячейке — отдаём как точку, не как группу.
+    if (list.length === 1) {
+      points.push(toPoint(list[0]))
+      continue
+    }
+    // Группа — в среднем месте своих точек.
+    const lat = list.reduce((sum, m) => sum + m.lat, 0) / list.length
+    const lon = list.reduce((sum, m) => sum + m.lon, 0) / list.length
+    const maxValue = Math.max(...list.map((m) => m.value))
+    clusters.push({
+      lat: Number(lat.toFixed(6)),
+      lon: Number(lon.toFixed(6)),
+      count: list.length,
+      max_value: maxValue,
+      has_exceed: maxValue > THRESHOLD,
+    })
+  }
+  return { points, clusters }
+}

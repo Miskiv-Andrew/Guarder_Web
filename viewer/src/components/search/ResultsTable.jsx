@@ -3,7 +3,9 @@
 // Параметры (props):
 //   items     — строки из №9 measurements/list;
 //   users     — справочник сотрудников (имя по user_id);
-//   threshold — действующий порог (значения выше — красные).
+//   threshold — действующий порог (значения выше — красные);
+//   selectedId — номер выбранного измерения (строка подсвечена) или null;
+//   onRowClick — клик по строке, передаётся строка (В10).
 
 import { Table, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
@@ -16,7 +18,7 @@ function formatNumber(value, language, digits) {
   }).format(value)
 }
 
-function ResultsTable({ items, users, threshold }) {
+function ResultsTable({ items, users, threshold, selectedId, onRowClick }) {
   const { t, i18n } = useTranslation()
 
   // Имя сотрудника по id. new Map(...) — «словарь» id -> имя,
@@ -42,7 +44,13 @@ function ResultsTable({ items, users, threshold }) {
         {items.map((m) => {
           const noGps = m.lat == null || m.lon == null
           return (
-            <Table.Tr key={m.id}>
+            <Table.Tr
+              key={m.id}
+              onClick={() => onRowClick(m)}
+              // Выбранная строка — фоном цвета темы (как в списке Live).
+              bg={m.id === selectedId ? 'var(--mantine-primary-color-light)' : undefined}
+              style={{ cursor: 'pointer' }}
+            >
               <Table.Td>{m.time}</Table.Td>
               <Table.Td>{nameById.get(m.user_id) ?? m.user_id}</Table.Td>
               <Table.Td>{m.serial}</Table.Td>

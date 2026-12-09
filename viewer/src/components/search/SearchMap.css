@@ -1,0 +1,36 @@
+/* Карта поиска. Цвета — CSS-переменные темы (как на карте Live:
+   SVG-кружкам Leaflet цвет можно задать только через CSS-класс). */
+
+/* Точка: уровень не выше порога / выше порога. */
+.gv-point-normal {
+  fill: var(--gv-level-normal);
+}
+.gv-point-danger {
+  fill: var(--gv-level-danger);
+}
+
+/* Кольцо вокруг выбранной точки. */
+.gv-point-selected {
+  stroke: var(--mantine-primary-color-filled);
+}
+
+/* Группа точек (Г6): кружок с числом. Leaflet ставит его как HTML-блок,
+   поэтому здесь обычные CSS-свойства. */
+.gv-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 3px solid var(--gv-level-normal);
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  font: 600 12px/1 var(--mantine-font-family);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+/* В группе есть превышение — красная обводка. */
+.gv-cluster-exceed {
+  border-color: var(--gv-level-danger);
+}

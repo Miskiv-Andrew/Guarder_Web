@@ -6,17 +6,25 @@
 // в src/api/config.js ставим USE_MOCK = false, и экраны
 // переделывать не нужно.
 //
-// Сейчас реализованы эндпойнты №1–9:
+// Сейчас реализованы эндпойнты №1–11:
 //   login, logout, device/list, ping, user/directory, session/active,
 //   live/stream (функция mockOpenStream ниже), session/track,
-//   measurements/list.
+//   measurements/list, measurements/map, measurements/get.
+// Остальные отвечают -7 «не реализован» — добавим на своих этапах.
 // =============================================================
 
 import { ENDPOINTS } from '../api/config.js'
-import { ACCOUNTS, EMPLOYEES, DEVICES, SESSIONS, THRESHOLD, formatTime } from './data.js'
+import { ACCOUNTS, EMPLOYEES, DEVICES, SESSIONS, MEASUREMENTS, THRESHOLD, formatTime } from './data.js'
 import { ensureLiveRunning, currentEventId, eventsAfter, subscribe } from './live.js'
 import { isMockOffline } from './offline.js'
-import { validFilters, findMeasurements, sortMeasurements, toListItem } from './search.js'
+import {
+  validFilters,
+  findMeasurements,
+  sortMeasurements,
+  toListItem,
+  validBounds,
+  mapPointsAndClusters,
+} from './search.js'
 import {
   TOKEN_LIFETIME_SEC,
   createToken,
@@ -221,6 +229,42 @@ function measurementsList(body) {
   }
 }
 
+// №10. Точки и группы точек для карты в видимой области.
+function measurementsMap(body) {
+  const auth = authorize(body)
+  if (auth.error) return auth.error
+
+  if (!validFilters(body.filters) || !validBounds(body.bounds) || typeof body.zoom !== 'number') {
+    return { status: -4, message: 'invalid filters' }
+  }
+
+  const found = findMeasurements(body.filters)
+  return { status: 0, ...mapPointsAndClusters(found, body.bounds, body.zoom) }
+}
+
+// №11. Все данные одного измерения.
+function measurementsGet(body) {
+  const auth = authorize(body)
+  if (auth.error) return auth.error
+
+  const m = MEASUREMENTS.find((item) => item.id === body.id)
+  if (!m) {
+    return { status: -4, message: 'measurement not found' }
+  }
+  const session = SESSIONS.find((s) => s.session_id === m.session_id)
+
+  return {
+    status: 0,
+    measurement: {
+      ...toListItem(m),
+      user_name: EMPLOYEES.find((e) => e.id === m.user_id)?.name ?? '?',
+      device_name: DEVICES.find((d) => d.serial === m.serial)?.name ?? '?',
+      session_started_at: session ? formatTime(session.started_at) : null,
+      // В mock пакетов нет — придумываем номер по номеру сессии.
+      package_id: `pkg_${m.session_id}`,
+    },
+  }
+}
 
 // ---------------- Таблица обработчиков ----------------
 // «адрес эндпойнта -> функция-обработчик».
@@ -235,6 +279,8 @@ const handlers = {
   [ENDPOINTS.SESSION_ACTIVE]: sessionActive,
   [ENDPOINTS.SESSION_TRACK]: sessionTrack,
   [ENDPOINTS.MEASUREMENTS_LIST]: measurementsList,
+  [ENDPOINTS.MEASUREMENTS_MAP]: measurementsMap,
+  [ENDPOINTS.MEASUREMENTS_GET]: measurementsGet,
 }
 
 // Обработать запрос: найти обработчик по адресу и вызвать его.
