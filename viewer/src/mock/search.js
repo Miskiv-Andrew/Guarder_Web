@@ -1,0 +1,123 @@
+// =============================================================
+// Mock: поиск измерений по общему объекту фильтров
+// (документ API, «Общие правила»; эндпойнты №9, №10, №12).
+//
+//   filters = {
+//     date_from:   '2026-12-01 08:00:00',  // обязательно
+//     date_to:     '2026-12-01 18:00:00',  // обязательно
+//     only_exceed: false,                  // true — только выше порога
+//     area:        null | { type: 'polygon', points: [[lat, lon], ...] },
+//     user_id:     null | 15,
+//     serial:      null | 'SN100001',
+//   }
+//
+// Область — всегда многоугольник (список вершин). Круг, квадрат и
+// треугольник Viewer сам переводит в многоугольник перед отправкой.
+// =============================================================
+
+import dayjs from 'dayjs'
+
+import { MEASUREMENTS, THRESHOLD, formatTime } from './data.js'
+
+// Строка времени в формате сервера и правильная ли она.
+// dayjs(строка, формат, true) понимает только этот формат;
+// isValid() — true, если дата настоящая (не «2026-13-45»).
+const TIME_RE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/
+function isTimeString(value) {
+  return typeof value === 'string' && TIME_RE.test(value) && dayjs(value).isValid()
+}
+
+// Правильная ли пара координат [широта, долгота].
+function isLatLon(pair) {
+  return (
+    Array.isArray(pair) &&
+    pair.length === 2 &&
+    typeof pair[0] === 'number' &&
+    typeof pair[1] === 'number' &&
+    Math.abs(pair[0]) <= 90 &&
+    Math.abs(pair[1]) <= 180
+  )
+}
+
+// Проверить фильтры. Возвращает true, если всё по документу.
+// Иначе сервер отвечает -4 invalid filters.
+export function validFilters(filters) {
+  if (!filters || typeof filters !== 'object') return false
+  const { date_from, date_to, only_exceed, area, user_id, serial } = filters
+
+  if (!isTimeString(date_from) || !isTimeString(date_to)) return false
+  // Строки этого формата можно сравнивать как текст.
+  if (date_from > date_to) return false
+  if (only_exceed !== undefined && typeof only_exceed !== 'boolean') return false
+  if (user_id != null && typeof user_id !== 'number') return false
+  if (serial != null && typeof serial !== 'string') return false
+
+  if (area != null) {
+    // Многоугольник: не меньше трёх вершин, каждая — [широта, долгота].
+    if (area.type !== 'polygon' || !Array.isArray(area.points)) return false
+    if (area.points.length < 3 || !area.points.every(isLatLon)) return false
+  }
+  return true
+}
+
+// Лежит ли точка внутри многоугольника.
+// Способ «луча»: из точки ведём линию вправо и считаем, сколько раз она
+// пересекает стороны многоугольника. Нечётное число — точка внутри.
+function insidePolygon(lat, lon, points) {
+  let inside = false
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [latI, lonI] = points[i]
+    const [latJ, lonJ] = points[j]
+    const crosses =
+      latI > lat !== latJ > lat && lon < ((lonJ - lonI) * (lat - latI)) / (latJ - latI) + lonI
+    if (crosses) inside = !inside
+  }
+  return inside
+}
+
+// Найти измерения по фильтрам (фильтры уже проверены).
+// Возвращает массив измерений mock (время — числом).
+export function findMeasurements(filters) {
+  const from = dayjs(filters.date_from).valueOf()
+  // date_to — включительно, с точностью до секунды: «до 18:00:00»
+  // включает и 18:00:00.999.
+  const to = dayjs(filters.date_to).valueOf() + 999
+  const area = filters.area
+
+  return MEASUREMENTS.filter((m) => {
+    if (m.time < from || m.time > to) return false
+    if (filters.only_exceed && !(m.value > THRESHOLD)) return false
+    if (filters.user_id != null && m.user_id !== filters.user_id) return false
+    if (filters.serial != null && m.serial !== filters.serial) return false
+    if (area) {
+      // Без GPS нельзя сказать, в области ли точка, — не подходит.
+      if (m.lat == null || m.lon == null) return false
+      if (!insidePolygon(m.lat, m.lon, area.points)) return false
+    }
+    return true
+  })
+}
+
+// Упорядочить по sort из запроса (№9, №12). Возвращает новый массив.
+//   time_desc — новые сначала; time_asc — старые сначала;
+//   value_desc — большие значения сначала (при равных — новые сначала).
+export function sortMeasurements(list, sort) {
+  const copy = [...list]
+  if (sort === 'time_asc') return copy.sort((a, b) => a.time - b.time)
+  if (sort === 'value_desc') return copy.sort((a, b) => b.value - a.value || b.time - a.time)
+  return copy.sort((a, b) => b.time - a.time)
+}
+
+// Измерение mock -> строка таблицы в ответе №9.
+export function toListItem(m) {
+  return {
+    id: m.id,
+    time: formatTime(m.time),
+    lat: m.lat,
+    lon: m.lon,
+    value: m.value,
+    user_id: m.user_id,
+    serial: m.serial,
+    session_id: m.session_id,
+  }
+}

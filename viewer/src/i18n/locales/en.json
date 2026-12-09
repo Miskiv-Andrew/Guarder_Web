@@ -48,7 +48,48 @@
   "pages": {
     "search": {
       "title": "Database search",
-      "description": "Filters, the Search button, the results table and the map will be here."
+           "description": "Filters, the Search button, the results table and the map will be here."
+    }
+  },
+  "search": {
+    "dateFrom": "Period: from",
+    "dateTo": "Period: to",
+    "pointsType": "Points",
+    "allPoints": "All points",
+    "onlyExceed": "Exceedances only",
+    "employee": "Employee",
+    "allEmployees": "All employees",
+    "device": "Device",
+    "allDevices": "All devices",
+    "nothingFound": "Nothing found",
+    "reloadLists": "Refresh lists",
+    "submit": "Search",
+    "hint": "Set the filters and press «Search»",
+    "found": "Measurements found: {{count}}",
+    "shown": "Shown {{shown}} of {{total}}",
+    "more": "Show more",
+    "nothing": "Nothing found for these filters",
+    "options": "Options",
+    "sort": {
+      "time_desc": "By time, newest first",
+      "time_asc": "By time, oldest first",
+      "value_desc": "By level, highest first"
+    },
+    "col": {
+      "time": "Time",
+      "employee": "Employee",
+      "device": "Device",
+      "lat": "Latitude",
+      "lon": "Longitude",
+      "value": "Level"
+    },
+    "errors": {
+      "noPeriod": "Set the period: from and to",
+      "badPeriod": "The period starts after it ends",
+      "lists": "Failed to load employee and device lists",
+      "search": "Search failed"
     }
   }
 }
+
+  

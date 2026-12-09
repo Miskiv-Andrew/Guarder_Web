@@ -4,6 +4,9 @@
 // Стили Mantine подключаются один раз, в корне приложения
 import '@mantine/core/styles.css'
 
+// Стили календарей (поля периода на экране поиска)
+import '@mantine/dates/styles.css'
+
 import { MantineProvider } from '@mantine/core'
 
 // Из React Router берём:

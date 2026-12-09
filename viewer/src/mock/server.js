@@ -6,16 +6,17 @@
 // в src/api/config.js ставим USE_MOCK = false, и экраны
 // переделывать не нужно.
 //
-// Сейчас реализованы эндпойнты №1–8:
+// Сейчас реализованы эндпойнты №1–9:
 //   login, logout, device/list, ping, user/directory, session/active,
-//   live/stream (функция mockOpenStream ниже), session/track.
-// Остальные отвечают -7 «не реализован» — добавим на своих этапах.
+//   live/stream (функция mockOpenStream ниже), session/track,
+//   measurements/list.
 // =============================================================
 
 import { ENDPOINTS } from '../api/config.js'
 import { ACCOUNTS, EMPLOYEES, DEVICES, SESSIONS, THRESHOLD, formatTime } from './data.js'
 import { ensureLiveRunning, currentEventId, eventsAfter, subscribe } from './live.js'
 import { isMockOffline } from './offline.js'
+import { validFilters, findMeasurements, sortMeasurements, toListItem } from './search.js'
 import {
   TOKEN_LIFETIME_SEC,
   createToken,
@@ -187,6 +188,40 @@ function sessionTrack(body) {
   return { status: 0, session_id: session.session_id, points }
 }
 
+// №9. Поиск измерений: таблица результатов, по частям.
+// Сколько строк отдавать за раз, если limit не задан или слишком большой.
+const LIST_DEFAULT_LIMIT = 100
+const LIST_MAX_LIMIT = 1000
+
+function measurementsList(body) {
+  const auth = authorize(body)
+  if (auth.error) return auth.error
+
+  if (!validFilters(body.filters)) {
+    return { status: -4, message: 'invalid filters' }
+  }
+
+  // cursor в mock — номер первой строки следующей части (строкой).
+  // Настоящий сервер может устроить его как угодно: Viewer только
+  // передаёт обратно то, что получил в next_cursor.
+  const start = body.cursor == null ? 0 : Number(body.cursor)
+  if (!Number.isInteger(start) || start < 0) {
+    return { status: -4, message: 'invalid cursor' }
+  }
+  const limit = Math.min(body.limit ?? LIST_DEFAULT_LIMIT, LIST_MAX_LIMIT)
+
+  const found = sortMeasurements(findMeasurements(body.filters), body.sort)
+  const end = start + limit
+
+  return {
+    status: 0,
+    total: found.length,
+    next_cursor: end < found.length ? String(end) : null,
+    items: found.slice(start, end).map(toListItem),
+  }
+}
+
+
 // ---------------- Таблица обработчиков ----------------
 // «адрес эндпойнта -> функция-обработчик».
 // [ENDPOINTS.LOGIN]: — квадратные скобки означают «ключом объекта
@@ -199,6 +234,7 @@ const handlers = {
   [ENDPOINTS.USER_DIRECTORY]: userDirectory,
   [ENDPOINTS.SESSION_ACTIVE]: sessionActive,
   [ENDPOINTS.SESSION_TRACK]: sessionTrack,
+  [ENDPOINTS.MEASUREMENTS_LIST]: measurementsList,
 }
 
 // Обработать запрос: найти обработчик по адресу и вызвать его.
