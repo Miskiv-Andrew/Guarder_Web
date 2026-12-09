@@ -1,0 +1,14 @@
+/* Цвета кружков-операторов на карте.
+   Leaflet рисует кружки в SVG; цвет из CSS-переменной темы можно
+   задать только через CSS (атрибут fill="var(...)" SVG не понимает).
+   Поэтому каждому кружку даём класс по состоянию, а цвет — здесь. */
+.gv-marker-normal {
+  fill: var(--gv-level-normal);
+}
+.gv-marker-danger {
+  fill: var(--gv-level-danger);
+}
+.gv-marker-lost,
+.gv-marker-waiting {
+  fill: var(--gv-operator-lost);
+}

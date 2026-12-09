@@ -27,11 +27,21 @@
       "unknown": "Sign-in error (code {{code}})"
     }
   },
+  "live": {
+    "operators": "Operators on duty",
+    "refresh": "Refresh",
+    "loadError": "Failed to load data",
+    "empty": "No one is working now",
+    "unit": "µSv/h",
+    "max": "max",
+    "justNow": "just now",
+    "minutesAgo": "{{minutes}} min ago",
+    "lost": "no data for {{minutes}} min",
+    "noDataYet": "no data",
+    "waiting": "waiting for the first measurement",
+    "noGps": "no GPS"
+  },
   "pages": {
-    "live": {
-      "title": "Live — current situation",
-      "description": "The map with operators working now, their routes and exceedances will be here."
-    },
     "search": {
       "title": "Database search",
       "description": "Filters, the Search button, the results table and the map will be here."

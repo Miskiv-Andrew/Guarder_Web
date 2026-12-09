@@ -6,13 +6,13 @@
 // в src/api/config.js ставим USE_MOCK = false, и экраны
 // переделывать не нужно.
 //
-// Сейчас реализованы эндпойнты №1–5:
-//   login, logout, device/list, ping, user/directory.
+// Сейчас реализованы эндпойнты №1–6:
+//   login, logout, device/list, ping, user/directory, session/active.
 // Остальные отвечают -7 «не реализован» — добавим на своих этапах.
 // =============================================================
 
 import { ENDPOINTS } from '../api/config.js'
-import { ACCOUNTS, EMPLOYEES, DEVICES, THRESHOLD } from './data.js'
+import { ACCOUNTS, EMPLOYEES, DEVICES, SESSIONS, THRESHOLD, formatTime } from './data.js'
 import {
   TOKEN_LIFETIME_SEC,
   createToken,
@@ -126,6 +126,44 @@ function userDirectory(body) {
   return { status: 0, users: EMPLOYEES }
 }
 
+// №6. Открытые сессии — начальная картина для Live.
+function sessionActive(body) {
+  const auth = authorize(body)
+  if (auth.error) return auth.error
+
+  // Открытая сессия — та, у которой нет времени закрытия.
+  const sessions = SESSIONS.filter((s) => s.closed_at === null).map((s) => {
+    // Последнее измерение сессии; .at(-1) — последний элемент массива.
+    // У только что начатой сессии измерений нет — тогда null.
+    const last = s.points.at(-1) ?? null
+    return {
+      session_id: s.session_id,
+      user_id: s.user_id,
+      // Имя берём из справочника сотрудников по user_id.
+      user_name: EMPLOYEES.find((e) => e.id === s.user_id)?.name ?? '?',
+      serial: s.serial,
+      started_at: formatTime(s.started_at),
+      max_value: s.max_value,
+      last: last && {
+        lat: last.lat,
+        lon: last.lon,
+        value: last.value,
+        time: formatTime(last.time),
+      },
+    }
+  })
+
+  return {
+    status: 0,
+    server_time: formatTime(Date.now()),
+    // Номер последнего события для потока live (№7).
+    // Поток сделаем во второй части этапа Live; пока 0.
+    last_event_id: 0,
+    sessions,
+  }
+}
+
+
 // ---------------- Таблица обработчиков ----------------
 // «адрес эндпойнта -> функция-обработчик».
 // [ENDPOINTS.LOGIN]: — квадратные скобки означают «ключом объекта
@@ -136,6 +174,7 @@ const handlers = {
   [ENDPOINTS.DEVICE_LIST]: deviceList,
   [ENDPOINTS.PING]: ping,
   [ENDPOINTS.USER_DIRECTORY]: userDirectory,
+  [ENDPOINTS.SESSION_ACTIVE]: sessionActive,
 }
 
 // Обработать запрос: найти обработчик по адресу и вызвать его.

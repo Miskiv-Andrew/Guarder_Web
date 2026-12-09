@@ -9,12 +9,6 @@ import { IconBell, IconLogout, IconExternalLink, IconRadar } from '@tabler/icons
 // useLocation — «хук» React Router: возвращает текущий адрес.
 // Хук — специальная функция React, имя всегда начинается с use.
 // Вызывать хуки можно только внутри компонента, в самом его начале.
-// useNavigate — хук, который даёт функцию для перехода на другой адрес из кода.
-// import { useLocation, useNavigate } from 'react-router'
-
-// useLocation — «хук» React Router: возвращает текущий адрес.
-// Хук — специальная функция React, имя всегда начинается с use.
-// Вызывать хуки можно только внутри компонента, в самом его начале.
 import { useLocation } from 'react-router'
 
 // useTranslation — хук react-i18next, даёт функцию t для перевода по ключу
@@ -45,17 +39,6 @@ function Header() {
   const isLive = location.pathname === '/live'
   const otherPath = isLive ? '/search' : '/live'
   const otherLabel = isLive ? t('header.openSearch') : t('header.openLive')
-
-  // ВРЕМЕННЫЕ данные-заглушки. Настоящие появятся на этапе 3 (вход) и 5 (Live).
-  // const userName = 'Петренко'
-  // const isConnected = true      // есть ли связь с сервером (Б6)
-  // const exceedCount = 3         // сколько новых превышений (Б5)
-
-  // Что делать по кнопке «Вийти». Пока просто переходим на экран входа.
-  // На этапе 3 здесь добавится запрос logout к серверу и очистка токена.
-  // function handleLogout() {
-  //   navigate('/login')
-  // }
 
   // ВРЕМЕННЫЕ данные-заглушки. Настоящие появятся на этапе Live.
   const isConnected = true      // есть ли связь с сервером (Б6)

@@ -11,13 +11,14 @@
 //  2. login() / logout() для формы входа и кнопки «Вийти».
 //  3. Пока пользователь вошёл — ping раз в 5 минут (продление токена).
 //  4. Связь с другими вкладками: отдаёт им токен, выходит вместе с ними.
+//  5. Ответ -2 на любой запрос любого экрана — выход на форму входа.
 // =============================================================
 
 import { useEffect, useState } from 'react'
 
 import { AuthContext } from './AuthContext.js'
 import { onTabMessage, postTabMessage, requestTokenFromOtherTabs } from './tabSync.js'
-import { apiRequest } from '../api/client.js'
+import { apiRequest, setInvalidTokenHandler } from '../api/client.js'
 import { ENDPOINTS } from '../api/config.js'
 import { getToken, saveToken, clearToken } from '../api/tokenStorage.js'
 import LoadingScreen from '../components/LoadingScreen.jsx'
@@ -141,6 +142,18 @@ function AuthProvider({ children }) {
       }
     })
   }, [])
+
+  // ---------- 5. Ответ -2 на любой запрос ----------
+  // Сообщаем apiRequest, что делать при -2: забыть вход (во всех
+  // вкладках) и показать форму входа. При удалении компонента — убираем.
+  useEffect(() => {
+    setInvalidTokenHandler(() => {
+      forgetSession()
+      setAuth(GUEST)
+    })
+    return () => setInvalidTokenHandler(null)
+  }, [])
+
 
   // ---------- 2. Вход и выход ----------
 

@@ -28,6 +28,21 @@ export const ERROR_KIND = {
   API: 'api', // JSON правильный, но status отрицательный (-2, -3, -4...)
 }
 
+// -------------------------------------------------------------
+// Что делать, если сервер ответил -2 (токен недействителен).
+// Ответ -2 может прийти на ЛЮБОЙ запрос (список приборов, поиск...),
+// и реакция всегда одна: выйти на форму входа. Чтобы не писать
+// эту проверку в каждом экране, AuthProvider один раз сообщает
+// сюда свою функцию выхода, а apiRequest вызывает её сам.
+// -------------------------------------------------------------
+let invalidTokenHandler = null
+
+export function setInvalidTokenHandler(handler) {
+  invalidTokenHandler = handler
+}
+
+
+
 // Ошибка запроса. Это обычная ошибка JavaScript (Error) с доп. полями:
 //   kind       — вид ошибки (из ERROR_KIND);
 //   status     — код из JSON (-1, -2...), только для kind = API;
@@ -81,6 +96,11 @@ export async function apiRequest(endpoint, body = {}, { withToken = true } = {})
     throw new ApiError(ERROR_KIND.BAD_RESPONSE, { message: 'В ответе нет поля status' })
   }
   if (json.status !== 0) {
+    // -2 на запрос с токеном — сообщить AuthProvider (он выведет на вход).
+    // ?.() — «вызвать, если функция задана».
+    if (json.status === -2 && withToken) {
+      invalidTokenHandler?.()
+    }
     throw new ApiError(ERROR_KIND.API, { status: json.status, message: json.message })
   }
 
