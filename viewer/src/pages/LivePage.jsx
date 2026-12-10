@@ -34,9 +34,10 @@ import LiveMap from '../components/live/LiveMap.jsx'
 // Порядок в списке: сначала то, что требует внимания.
 const STATE_ORDER = {
   [OPERATOR_STATE.DANGER]: 0,
-  [OPERATOR_STATE.LOST]: 1,
-  [OPERATOR_STATE.NORMAL]: 2,
-  [OPERATOR_STATE.WAITING]: 3,
+  [OPERATOR_STATE.WARNING]: 1,
+  [OPERATOR_STATE.LOST]: 2,
+  [OPERATOR_STATE.NORMAL]: 3,
+  [OPERATOR_STATE.WAITING]: 4,
 }
 
 // Как часто пересчитывать «N хв тому» и «немає даних», миллисекунды.

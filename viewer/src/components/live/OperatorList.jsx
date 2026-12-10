@@ -70,13 +70,16 @@ function OperatorList({ operators, selectedId, onSelect, threshold }) {
                 </div>
               </Group>
 
-              {/* Справа: последнее значение и (если был) максимум выше порога */}
+              {/* Справа: последнее значение (цветом уровня, если он жёлтый
+                или красный) и (если был) максимум выше порога */}
               <Stack gap={2} align="flex-end">
                 {session.last && (
                   <Text
                     size="sm"
                     fw={600}
-                    c={op.state === OPERATOR_STATE.DANGER ? 'var(--gv-level-danger)' : undefined}
+
+                    c={ op.state === OPERATOR_STATE.DANGER || op.state === OPERATOR_STATE.WARNING ? STATE_COLOR[op.state] : undefined }
+
                     style={{ whiteSpace: 'nowrap' }}
                   >
                     {formatValue(session.last.value, i18n.language)} {t('live.unit')}

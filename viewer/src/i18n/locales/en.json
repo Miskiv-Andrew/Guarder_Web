@@ -135,5 +135,29 @@
       "error": "Failed to load the session route",
       "hide": "Hide"
     }
+  },
+  "map": {
+    "base": {
+      "scheme": "Map",
+      "satellite": "Satellite"
+    },
+    "layers": {
+      "title": "Layers",
+      "operators": "Operators",
+      "route": "Route",
+      "points": "Points",
+      "routes": "Routes"
+    },
+    "measure": "Measure distance",
+    "measureHelp": "Click two points on the map. A third click starts a new measurement.",
+    "m": "{{value}} m",
+    "km": "{{value}} km",
+    "legend": {
+      "title": "Level, µSv/h",
+      "below": "below {{value}}",
+      "between": "{{from}} – {{to}}",
+      "above": "above {{value}}",
+      "noData": "no data"
+    }
   }
 }

@@ -1,13 +1,7 @@
 /* Карта поиска. Цвета — CSS-переменные темы (как на карте Live:
-   SVG-кружкам Leaflet цвет можно задать только через CSS-класс). */
-
-/* Точка: уровень не выше порога / выше порога. */
-.gv-point-normal {
-  fill: var(--gv-level-normal);
-}
-.gv-point-danger {
-  fill: var(--gv-level-danger);
-}
+   SVG-кружкам Leaflet цвет можно задать только через CSS-класс).
+   Цвета точек по уровням (gv-fill-...) — общие, в
+   src/components/map/MapFrame.css. */
 
 /* Кольцо вокруг выбранной точки. */
 .gv-point-selected {

@@ -1,0 +1,83 @@
+/* Общий каркас карты (MapFrame.jsx) — для обеих вкладок. */
+
+/* Блок карты.
+   position: relative — панели поверх карты ставятся от её угла.
+   isolation: isolate — слои Leaflet (z-index до 1000) остаются внутри
+   этого блока и не рисуются поверх окон Mantine. */
+.gv-map-frame {
+  position: relative;
+  height: 100%;
+  isolation: isolate;
+}
+
+/* Панель карты (подложка, шары, измерение) — правый верхний угол.
+   z-index 1000 — выше слоёв Leaflet (у них до 700). */
+.gv-map-panel {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1000;
+  width: 190px;
+}
+
+/* Легенда (Г1) — левый нижний угол, над масштабной линейкой. */
+.gv-map-legend {
+  position: absolute;
+  left: 10px;
+  bottom: 40px;
+  z-index: 1000;
+}
+
+/* Координаты под курсором (Г2) — правый нижний угол, над подписью
+   об авторстве подложки. pointer-events: none — надпись «прозрачна»
+   для мыши и не мешает двигать карту. */
+.gv-map-coords {
+  position: absolute;
+  right: 6px;
+  bottom: 22px;
+  z-index: 1000;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  font: 12px/1.4 var(--mantine-font-family-monospace);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+/* ---- Цвета кружков по шкале уровней (Г1, src/map/levels.js) ----
+   Leaflet рисует кружки в SVG; цвет из CSS-переменной темы можно
+   задать только через CSS (атрибут fill="var(...)" SVG не понимает). */
+.gv-fill-normal {
+  fill: var(--gv-level-normal);
+}
+.gv-fill-warning {
+  fill: var(--gv-level-warning);
+}
+.gv-fill-danger {
+  fill: var(--gv-level-danger);
+}
+/* Оператор, от которого нет данных (Live, Б8). */
+.gv-fill-lost {
+  fill: var(--gv-operator-lost);
+}
+
+/* ---- Измерение расстояния (Г7) ---- */
+.gv-measure {
+  stroke: var(--mantine-primary-color-filled);
+}
+.gv-measure-end {
+  fill: var(--mantine-primary-color-filled);
+}
+
+/* Режим измерения: курсор-«прицел» вместо «руки»
+   (.leaflet-grab — класс обычного курсора Leaflet), а точки и маркеры
+   не ловят клики (.leaflet-interactive — класс кликабельных слоёв):
+   клик проходит «сквозь» них к карте и ставит точку измерения. */
+.gv-measuring,
+.gv-measuring .leaflet-grab {
+  cursor: crosshair;
+}
+.gv-measuring .leaflet-interactive {
+  pointer-events: none;
+}

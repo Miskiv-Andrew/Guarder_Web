@@ -1,24 +1,9 @@
-/* Цвета кружков-операторов на карте.
-   Leaflet рисует кружки в SVG; цвет из CSS-переменной темы можно
-   задать только через CSS (атрибут fill="var(...)" SVG не понимает).
-   Поэтому каждому кружку даём класс по состоянию, а цвет — здесь. */
-.gv-marker-normal {
-  fill: var(--gv-level-normal);
-}
-.gv-marker-danger {
-  fill: var(--gv-level-danger);
-}
-.gv-marker-lost,
-.gv-marker-waiting {
-  fill: var(--gv-operator-lost);
-}
+/* Карта Live. Цвета кружков по уровням (gv-fill-...) — общие,
+   в src/components/map/MapFrame.css. Здесь — только своё для Live.
+   SVG-слоям Leaflet цвет из CSS-переменной темы можно задать
+   только через CSS-класс. */
 
 /* Маршрут выбранного оператора: линия цвета темы. */
 .gv-track {
   stroke: var(--mantine-primary-color-filled);
-}
-
-/* Точки маршрута с превышением порога. */
-.gv-track-exceed {
-  fill: var(--gv-level-danger);
 }

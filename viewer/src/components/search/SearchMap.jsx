@@ -3,6 +3,9 @@
 //   - выбранная точка с подсказкой (В10, Г4);
 //   - область поиска (В3–В5) и режим её выбора кликами (В4);
 //   - весь маршрут сессии («Показати всю сесію», В11).
+// Общее для обеих карт (подложка, шары, линейка, координаты, измерение,
+// легенда, память вида) — в MapFrame (src/components/map/).
+// Шары (Г3): «Точки» — найденные точки и группы; «Маршрути» — маршрут сессии.
 //
 // Параметры (props):
 //   mapData    — { points, clusters } из useMapData или null;
@@ -18,26 +21,18 @@
 //                (пока он показан, найденные точки спрятаны);
 //   onShowSession — «Показати всю сесію», передаётся session_id.
 
-import 'leaflet/dist/leaflet.css'
 import './SearchMap.css'
 
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
-import {
-  MapContainer,
-  TileLayer,
-  CircleMarker,
-  Marker,
-  Polygon,
-  Polyline,
-  useMap,
-  useMapEvents,
-} from 'react-leaflet'
+import { CircleMarker, Marker, Polygon, Polyline, useMap, useMapEvents } from 'react-leaflet'
+import { useTranslation } from 'react-i18next'
 
-import { MAP_TILE_URL, MAP_TILE_ATTRIBUTION } from '../../api/config.js'
+import { levelClass } from '../../map/levels.js'
+import MapFrame from '../map/MapFrame.jsx'
 import PointPopup from './PointPopup.jsx'
 
-// Центр Львова и масштаб при открытии экрана (12 — виден весь город).
+// Центр Львова и масштаб, если вид карты ещё не сохранён (12 — виден весь город).
 const LVIV_CENTER = [49.8397, 24.0297]
 const DEFAULT_ZOOM = 12
 
@@ -87,17 +82,6 @@ function MapEvents({ onView, drawing, onDrawClick }) {
     map.getContainer().classList.toggle('gv-drawing', drawing)
   }, [map, drawing])
 
-  return null
-}
-
-// --- Следить за размером блока карты (как на Live). ---
-function KeepSizeInSync() {
-  const map = useMap()
-  useEffect(() => {
-    const observer = new ResizeObserver(() => map.invalidateSize())
-    observer.observe(map.getContainer())
-    return () => observer.disconnect()
-  }, [map])
   return null
 }
 
@@ -163,11 +147,6 @@ function ClusterMarker({ cluster, interactive }) {
   )
 }
 
-// Класс цвета точки по порогу.
-function pointClass(value, threshold) {
-  return value > threshold ? 'gv-point-danger' : 'gv-point-normal'
-}
-
 function SearchMap({
   mapData,
   selected,
@@ -180,6 +159,7 @@ function SearchMap({
   session,
   onShowSession,
 }) {
+  const { t } = useTranslation()
   const drawing = drawPoints != null
 
   // Выбранная точка, которую можно показать на карте (есть координаты).
@@ -200,125 +180,144 @@ function SearchMap({
   // часть ключа (key): значки создаются заново.
   const mode = drawing ? 'draw' : 'view'
 
+  // Шары для панели карты (Г3).
+  const layers = [
+    { id: 'points', label: t('map.layers.points') },
+    { id: 'routes', label: t('map.layers.routes') },
+  ]
+
   return (
-    <MapContainer center={LVIV_CENTER} zoom={DEFAULT_ZOOM} style={{ height: '100%' }}>
-      <TileLayer url={MAP_TILE_URL} attribution={MAP_TILE_ATTRIBUTION} />
-      <MapEvents onView={onView} drawing={drawing} onDrawClick={onDrawClick} />
-      <KeepSizeInSync />
-      <FlyToSelected selected={shown} />
-      {/* Новая область (не в режиме кликов) — показать её целиком. */}
-      <FitTo points={area?.points ?? []} showKey={drawing ? null : area} />
-      {/* Открыли маршрут сессии — показать его целиком. */}
-      <FitTo
-        points={sessionPoints.map((p) => [p.lat, p.lon])}
-        showKey={session?.sessionId ?? null}
-      />
-
-      {/* ---- Область поиска (рисуем первой — она под точками) ---- */}
-      {area && !drawing && (
-        <Polygon
-          positions={area.points}
-          pathOptions={{ className: 'gv-area', weight: 2, dashArray: '6 6', fillOpacity: 0.08 }}
-          interactive={false}
-        />
-      )}
-
-      {/* ---- Найденные: группы и точки ---- */}
-      {results?.clusters.map((c) => (
-        // У группы нет номера — ключ из координат и числа.
-        <ClusterMarker
-          key={`${c.lat}:${c.lon}:${c.count}:${mode}`}
-          cluster={c}
-          interactive={!drawing}
-        />
-      ))}
-      {results?.points.map((p) => (
-        <CircleMarker
-          key={`${p.id}:${mode}`}
-          center={[p.lat, p.lon]}
-          radius={6}
-          pathOptions={{
-            className: pointClass(p.value, threshold),
-            color: '#ffffff',
-            weight: 1,
-            fillOpacity: 1,
-          }}
-          interactive={!drawing}
-          // Клик по точке не передаётся карте: иначе карта закрыла бы
-          // только что открытую подсказку.
-          bubblingMouseEvents={false}
-          eventHandlers={{ click: () => onSelect({ id: p.id, lat: p.lat, lon: p.lon }) }}
-        />
-      ))}
-
-      {/* ---- Весь маршрут сессии (В11): линия и все точки ---- */}
-      {sessionPoints.length > 1 && (
-        <Polyline
-          positions={sessionPoints.map((p) => [p.lat, p.lon])}
-          pathOptions={{ className: 'gv-session', weight: 3, opacity: 0.8 }}
-          interactive={false}
-        />
-      )}
-      {sessionPoints.map((p) => (
-        <CircleMarker
-          key={`s${p.id}:${mode}`}
-          center={[p.lat, p.lon]}
-          radius={4}
-          pathOptions={{
-            className: pointClass(p.value, threshold),
-            color: '#ffffff',
-            weight: 1,
-            fillOpacity: 1,
-          }}
-          interactive={!drawing}
-          bubblingMouseEvents={false}
-          eventHandlers={{ click: () => onSelect({ id: p.id, lat: p.lat, lon: p.lon }) }}
-        />
-      ))}
-
-      {/* ---- Режим кликов (В4): вершины и контур будущей области ---- */}
-      {drawing && drawPoints.length >= 2 && (
-        // Пока вершин меньше трёх — просто линия; дальше — замкнутый контур.
-        drawPoints.length >= 3 ? (
-          <Polygon
-            positions={drawPoints}
-            pathOptions={{ className: 'gv-area', weight: 2, fillOpacity: 0.12 }}
-            interactive={false}
-          />
-        ) : (
-          <Polyline positions={drawPoints} pathOptions={{ className: 'gv-area', weight: 2 }} interactive={false} />
-        )
-      )}
-      {drawing &&
-        drawPoints.map((point, index) => (
-          <CircleMarker
-            key={`v${index}`}
-            center={point}
-            radius={5}
-            pathOptions={{ className: 'gv-area-vertex', color: '#ffffff', weight: 2, fillOpacity: 1 }}
-            interactive={false}
-          />
-        ))}
-
-      {/* ---- Выбранная точка ---- */}
-      {shown && (
+    // measureDisabled — пока рисуется область (В4), измерять нельзя:
+    // клики по карте ставят вершины области.
+    <MapFrame
+      storageKey="gv-map-search"
+      defaultCenter={LVIV_CENTER}
+      defaultZoom={DEFAULT_ZOOM}
+      layers={layers}
+      threshold={threshold}
+      measureDisabled={drawing}
+    >
+      {/* MapFrame вызывает эту функцию; layers — какие шары включены. */}
+      {({ layers: visible }) => (
         <>
-          {/* Кольцо вокруг выбранной точки — видно, даже если точка в группе. */}
-          <CircleMarker
-            center={[shown.lat, shown.lon]}
-            radius={11}
-            pathOptions={{ className: 'gv-point-selected', weight: 3, fill: false }}
-            interactive={false}
+          <MapEvents onView={onView} drawing={drawing} onDrawClick={onDrawClick} />
+          <FlyToSelected selected={shown} />
+          {/* Новая область (не в режиме кликов) — показать её целиком. */}
+          <FitTo points={area?.points ?? []} showKey={drawing ? null : area} />
+          {/* Открыли маршрут сессии — показать его целиком. */}
+          <FitTo
+            points={sessionPoints.map((p) => [p.lat, p.lon])}
+            showKey={session?.sessionId ?? null}
           />
-          <PointPopup
-            point={shown}
-            threshold={threshold}
-            onClose={() => onSelect(null)}
-            onShowSession={onShowSession}
-          />
+
+          {/* ---- Область поиска (рисуем первой — она под точками) ---- */}
+          {area && !drawing && (
+            <Polygon
+              positions={area.points}
+              pathOptions={{ className: 'gv-area', weight: 2, dashArray: '6 6', fillOpacity: 0.08 }}
+              interactive={false}
+            />
+          )}
+
+          {/* ---- Найденные: группы и точки (шар «Точки») ---- */}
+          {visible.points && results?.clusters.map((c) => (
+            // У группы нет номера — ключ из координат и числа.
+            <ClusterMarker
+              key={`${c.lat}:${c.lon}:${c.count}:${mode}`}
+              cluster={c}
+              interactive={!drawing}
+            />
+          ))}
+          {visible.points && results?.points.map((p) => (
+            <CircleMarker
+              key={`${p.id}:${mode}`}
+              center={[p.lat, p.lon]}
+              radius={6}
+              pathOptions={{
+                // Цвет — по шкале уровней (Г1).
+                className: levelClass(p.value, threshold),
+                color: '#ffffff',
+                weight: 1,
+                fillOpacity: 1,
+              }}
+              interactive={!drawing}
+              // Клик по точке не передаётся карте: иначе карта закрыла бы
+              // только что открытую подсказку.
+              bubblingMouseEvents={false}
+              eventHandlers={{ click: () => onSelect({ id: p.id, lat: p.lat, lon: p.lon }) }}
+            />
+          ))}
+
+          {/* ---- Весь маршрут сессии (В11, шар «Маршрути»): линия и все точки ---- */}
+          {visible.routes && sessionPoints.length > 1 && (
+            <Polyline
+              positions={sessionPoints.map((p) => [p.lat, p.lon])}
+              pathOptions={{ className: 'gv-session', weight: 3, opacity: 0.8 }}
+              interactive={false}
+            />
+          )}
+          {visible.routes && sessionPoints.map((p) => (
+            <CircleMarker
+              key={`s${p.id}:${mode}`}
+              center={[p.lat, p.lon]}
+              radius={4}
+              pathOptions={{
+                className: levelClass(p.value, threshold),
+                color: '#ffffff',
+                weight: 1,
+                fillOpacity: 1,
+              }}
+              interactive={!drawing}
+              bubblingMouseEvents={false}
+              eventHandlers={{ click: () => onSelect({ id: p.id, lat: p.lat, lon: p.lon }) }}
+            />
+          ))}
+
+          {/* ---- Режим кликов (В4): вершины и контур будущей области ---- */}
+          {drawing && drawPoints.length >= 2 && (
+            // Пока вершин меньше трёх — просто линия; дальше — замкнутый контур.
+            drawPoints.length >= 3 ? (
+              <Polygon
+                positions={drawPoints}
+                pathOptions={{ className: 'gv-area', weight: 2, fillOpacity: 0.12 }}
+                interactive={false}
+              />
+            ) : (
+              <Polyline positions={drawPoints} pathOptions={{ className: 'gv-area', weight: 2 }} interactive={false} />
+            )
+          )}
+          {drawing &&
+            drawPoints.map((point, index) => (
+              <CircleMarker
+                key={`v${index}`}
+                center={point}
+                radius={5}
+                pathOptions={{ className: 'gv-area-vertex', color: '#ffffff', weight: 2, fillOpacity: 1 }}
+                interactive={false}
+              />
+            ))}
+
+          {/* ---- Выбранная точка ---- */}
+          {shown && (
+            <>
+              {/* Кольцо вокруг выбранной точки — видно, даже если точка в группе. */}
+              <CircleMarker
+                center={[shown.lat, shown.lon]}
+                radius={11}
+                pathOptions={{ className: 'gv-point-selected', weight: 3, fill: false }}
+                interactive={false}
+              />
+              <PointPopup
+                point={shown}
+                threshold={threshold}
+                onClose={() => onSelect(null)}
+                onShowSession={onShowSession}
+              />
+            </>
+          )}
         </>
       )}
-    </MapContainer>
+    </MapFrame>
   )
 }
 
