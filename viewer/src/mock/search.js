@@ -195,3 +195,35 @@ export function mapPointsAndClusters(found, bounds, zoom) {
   }
   return { points, clusters }
 }
+
+
+// ---------------- Выгрузка CSV (№12) ----------------
+
+// Число для Excel с украинскими настройками: дробная часть — через запятую.
+function csvNumber(value, digits) {
+  return value == null ? '' : value.toFixed(digits).replace('.', ',')
+}
+
+// Собрать CSV-файл, как в документе API:
+//   - первая строка — заголовки;
+//   - разделитель столбцов «;»;
+//   - в начале — BOM (невидимый знак \uFEFF): по нему Excel понимает,
+//     что файл в UTF-8, и не искажает кириллицу;
+//   - строки разделены \r\n — так принято в CSV для Windows.
+//   list      — найденные и упорядоченные измерения mock;
+//   nameById  — функция: имя сотрудника по user_id.
+export function buildCsv(list, nameById) {
+  const header = 'Время;Сотрудник;Прибор;Широта;Долгота;Уровень, мкЗв/ч;Сессия'
+  const rows = list.map((m) =>
+    [
+      formatTime(m.time),
+      nameById(m.user_id),
+      m.serial,
+      csvNumber(m.lat, 6),
+      csvNumber(m.lon, 6),
+      csvNumber(m.value, 2),
+      m.session_id,
+    ].join(';'),
+  )
+  return '\uFEFF' + [header, ...rows].join('\r\n') + '\r\n'
+}

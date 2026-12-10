@@ -5,10 +5,13 @@
 //   onChange   — функция, получает НОВЫЙ объект фильтров;
 //   directories — справочники { users, devices, loading, error, reload };
 //   onSearch   — нажали «Пошук»;
-//   searching  — идёт поиск (кнопка показывает загрузку).
+//   searching  — идёт поиск (кнопка показывает загрузку);
+//   mapCenter  — центр карты [lat, lon] (для области-фигуры) или null;
+//   onStartDraw — включить режим выбора области кликами по карте;
+//   drawing    — этот режим сейчас включён.
 //
-// Здесь: период (В1), тип точек (В2), сотрудник (В6), прибор (В7).
-// Область поиска (В3–В5) добавим на следующем шаге.
+// Здесь: период (В1), тип точек (В2), область (В3–В5),
+// сотрудник (В6), прибор (В7).
 
 import {
   Stack,
@@ -28,12 +31,22 @@ import { useTranslation } from 'react-i18next'
 import 'dayjs/locale/uk'
 
 import { filtersError } from '../../search/filters.js'
+import AreaSection from './AreaSection.jsx'
 
 // Как показывать дату и время в полях периода — как в ТЗ (В1):
 // «чч:мм:сс ГГ.ММ.ДД», например «08:00:00 26.12.01».
 const PERIOD_FORMAT = 'HH:mm:ss YY.MM.DD'
 
-function FilterPanel({ filters, onChange, directories, onSearch, searching }) {
+function FilterPanel({
+  filters,
+  onChange,
+  directories,
+  onSearch,
+  searching,
+  mapCenter,
+  onStartDraw,
+  drawing,
+}) {
   const { t, i18n } = useTranslation()
 
   // Изменить одно поле фильтров: { ...filters, [name]: value } —
@@ -90,6 +103,15 @@ function FilterPanel({ filters, onChange, directories, onSearch, searching }) {
           />
         </Stack>
 
+        {/* ---- В3–В5. Область поиска ---- */}
+        <AreaSection
+          area={filters.area}
+          onChange={(area) => set('area', area)}
+          mapCenter={mapCenter}
+          onStartDraw={onStartDraw}
+          drawing={drawing}
+        />
+
         {/* ---- В6. Сотрудник, В7. Прибор ---- */}
         {/* clearable — крестик «очистить» (= все); searchable — поиск по буквам. */}
         <Select
@@ -141,7 +163,9 @@ function FilterPanel({ filters, onChange, directories, onSearch, searching }) {
           leftSection={<IconSearch size={18} />}
           onClick={onSearch}
           loading={searching}
-          disabled={errorKey != null}
+          // Во время выбора области на карте искать нельзя:
+          // сначала «Готово» или «Скасувати».
+          disabled={errorKey != null || drawing}
         >
           {t('search.submit')}
         </Button>

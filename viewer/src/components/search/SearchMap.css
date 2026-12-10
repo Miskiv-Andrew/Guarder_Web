@@ -34,3 +34,27 @@
 .gv-cluster-exceed {
   border-color: var(--gv-level-danger);
 }
+
+
+/* Область поиска: контур и лёгкая заливка цвета темы. */
+.gv-area {
+  stroke: var(--mantine-primary-color-filled);
+  fill: var(--mantine-primary-color-filled);
+}
+
+/* Вершины области в режиме кликов. */
+.gv-area-vertex {
+  fill: var(--mantine-primary-color-filled);
+}
+
+/* Весь маршрут сессии (В11). */
+.gv-session {
+  stroke: var(--mantine-primary-color-filled);
+}
+
+/* Режим кликов по карте: курсор-«прицел» вместо «руки».
+   .leaflet-grab — класс, который Leaflet ставит для обычного курсора. */
+.gv-drawing,
+.gv-drawing .leaflet-grab {
+  cursor: crosshair;
+}

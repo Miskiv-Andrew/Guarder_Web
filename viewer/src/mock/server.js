@@ -6,12 +6,13 @@
 // в src/api/config.js ставим USE_MOCK = false, и экраны
 // переделывать не нужно.
 //
-// Сейчас реализованы эндпойнты №1–11:
+
+// Реализованы все эндпойнты Viewer, №1–12:
 //   login, logout, device/list, ping, user/directory, session/active,
 //   live/stream (функция mockOpenStream ниже), session/track,
-//   measurements/list, measurements/map, measurements/get.
-// Остальные отвечают -7 «не реализован» — добавим на своих этапах.
-// =============================================================
+//   measurements/list, measurements/map, measurements/get,
+//   measurements/export (функция mockExport в самом конце файла).
+// На неизвестный адрес mock отвечает -7.
 
 import { ENDPOINTS } from '../api/config.js'
 import { ACCOUNTS, EMPLOYEES, DEVICES, SESSIONS, MEASUREMENTS, THRESHOLD, formatTime } from './data.js'
@@ -24,6 +25,7 @@ import {
   toListItem,
   validBounds,
   mapPointsAndClusters,
+  buildCsv,
 } from './search.js'
 import {
   TOKEN_LIFETIME_SEC,
@@ -370,4 +372,35 @@ export function mockOpenStream(body, { onLine, onClose }) {
   }, 300)
 
   return stop
+}
+
+
+// =============================================================
+// №12. Выгрузка CSV (mock).
+//
+// Настоящий сервер отвечает файлом (не JSON), а ошибку — обычным
+// JSON-ответом. Здесь то же самое, без сети. Возвращает одно из двух:
+//   { json }  — ошибка ({ status: -2 } и т.п.);
+//   { file: { content, filename, type } } — файл.
+// Вызывает её api/download.js (как поток live вызывает mockOpenStream).
+// =============================================================
+export function mockExport(body) {
+  const auth = authorize(body)
+  if (auth.error) return { json: auth.error }
+
+  if (!validFilters(body.filters)) {
+    return { json: { status: -4, message: 'invalid filters' } }
+  }
+
+  const found = sortMeasurements(findMeasurements(body.filters), body.sort)
+  const nameById = (id) => EMPLOYEES.find((e) => e.id === id)?.name ?? ''
+
+  return {
+    file: {
+      content: buildCsv(found, nameById),
+      // Имя файла — как в примере документа: guarder_ГГГГ-ММ-ДД.csv
+      filename: `guarder_${formatTime(Date.now()).slice(0, 10)}.csv`,
+      type: 'text/csv',
+    },
+  }
 }

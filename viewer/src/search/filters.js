@@ -19,7 +19,7 @@ export function emptyFilters() {
     date_from: dayjs().startOf('day').format(SERVER_TIME_FORMAT),
     date_to: dayjs().endOf('day').format(SERVER_TIME_FORMAT),
     only_exceed: false,
-    area: null, // область поиска — на следующем шаге
+    area: null, // область поиска: null или { type: 'polygon', points } (search/area.js)
     user_id: null,
     serial: null,
   }

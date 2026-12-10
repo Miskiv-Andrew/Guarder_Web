@@ -51,7 +51,7 @@
            "description": "Filters, the Search button, the results table and the map will be here."
     }
   },
-  "search": {
+    "search": {
     "dateFrom": "Period: from",
     "dateTo": "Period: to",
     "pointsType": "Points",
@@ -88,9 +88,52 @@
       "badPeriod": "The period starts after it ends",
       "lists": "Failed to load employee and device lists",
       "search": "Search failed",
-      "details": "Failed to load measurement details"
+      "details": "Failed to load measurement details",
+      "export": "Failed to export the file"
+    },
+    "export": "CSV",
+    "area": {
+      "title": "Search area",
+      "none": "No limit",
+      "set": "Set, vertices: {{count}}",
+      "reset": "Reset",
+      "byList": "List",
+      "byMap": "On map",
+      "byShape": "Shape",
+      "listTitle": "Area as a list of coordinates",
+      "listHelp": "One pair per line: latitude, longitude. Use a dot for decimals. You can also paste an array [[49.84, 24.03], ...]. At least 3 points are needed.",
+      "shapeTitle": "Area as a shape",
+      "shape": {
+        "circle": "Circle",
+        "square": "Square",
+        "triangle": "Triangle"
+      },
+      "radius": "Radius, m",
+      "side": "Side, m",
+      "center": "Centre — map centre: {{lat}}, {{lon}}",
+      "drawHelp": "Click the map to place area vertices. Placed: {{count}} (at least {{min}} needed).",
+      "undo": "Remove last",
+      "done": "Done",
+      "cancel": "Cancel",
+      "apply": "Apply",
+      "errors": {
+        "line": "Line {{line}}:",
+        "pair": "two numbers separated by a comma are needed, e.g. 49.8412, 24.0315",
+        "lat": "latitude must be from -90 to 90",
+        "lon": "longitude must be from -180 to 180",
+        "array": "could not read the array — check brackets and commas",
+        "count": "at least 3 points are needed",
+        "empty": "enter coordinates",
+        "size": "from {{min}} to {{max}} m"
+      }
+    },
+    "session": {
+      "show": "Show whole session",
+      "title": "Session #{{id}}",
+      "points": "points: {{count}}",
+      "loading": "Loading the route…",
+      "error": "Failed to load the session route",
+      "hide": "Hide"
     }
   }
 }
-
-  
