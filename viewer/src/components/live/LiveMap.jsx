@@ -5,29 +5,40 @@
 //
 // Здесь:
 //   Б1, Б4 — операторы на карте, перелёт к выбранному;
-//   Г1     — цвет оператора и точек маршрута по шкале уровней;
-//   Г3     — шары «Оператори», «Маршрут», «Точки»;
-//   Г4     — клик по точке маршрута: время, уровень, оператор, прибор.
+//   Б7     — клик по оператору: карточка (имя, прибор, начало смены,
+//            текущий уровень, максимум, время последнего измерения);
+//   Б10    — кнопка «Показати всіх» в панели карты;
+//   Г4     — клик по точке маршрута: время, уровень, оператор, прибор;
+//   Б5     — у операторов с непросмотренным превышением — пульсирующее кольцо;
+//   Б11    — клик по строке списка превышений: перелёт и кольцо-выделение.
 //
 // Параметры (props):
 //   operators  — список { session, state, minutesAgo } (см. LivePage);
 //   selectedId — session_id выбранного оператора или null;
 //   onSelect   — функция, вызывается с session_id при клике по кружку;
 //   track      — точки маршрута выбранного оператора или null;
-//   threshold  — действующий порог (цвета по шкале Г1).
+//   threshold  — действующий порог (цвета по шкале Г1);
+//   unseenIds  — Set с session_id операторов, у которых есть
+//                непросмотренное превышение;
+//   focus      — место из списка превышений { id, lat, lon } или null;
+//   onClearFocus — убрать выделение места (клик по карте).
 
 import './LiveMap.css'
 
 import { useEffect, useRef, useState } from 'react'
 // CircleMarker — кружок; Polyline — ломаная линия (маршрут);
 // Tooltip — подпись при наведении;
-// useMap — хук: доступ к карте из компонента ВНУТРИ карты.
-import { CircleMarker, Polyline, Tooltip, useMap } from 'react-leaflet'
+// useMap — хук: доступ к карте из компонента ВНУТРИ карты;
+// useMapEvents — подписка на события карты (клик).
+import { CircleMarker, Polyline, Tooltip, useMap, useMapEvents } from 'react-leaflet'
+import { Button } from '@mantine/core'
+import { IconUsersGroup } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 
 import { markerPosition, stateClass } from '../../live/operators.js'
 import { levelClass } from '../../map/levels.js'
 import MapFrame from '../map/MapFrame.jsx'
+import OperatorCard from './OperatorCard.jsx'
 import TrackPointPopup from './TrackPointPopup.jsx'
 
 // Центр Львова и масштаб по умолчанию — пока нет ни одного оператора
@@ -37,6 +48,9 @@ const DEFAULT_ZOOM = 13
 
 // Как показывать всех операторов: отступ от краёв и наибольший масштаб.
 const FIT_OPTIONS = { padding: [40, 40], maxZoom: 15 }
+
+// Масштаб, к которому перелетаем на место превышения (не меньше).
+const FOCUS_ZOOM = 16
 
 // --- Вспомогательный компонент: при первой загрузке показать всех. ---
 // Ничего не рисует (возвращает null) — только управляет картой.
@@ -95,9 +109,43 @@ function FlyToSelected({ selectedId, lat, lon }) {
   return null
 }
 
-function LiveMap({ operators, selectedId, onSelect, track, threshold }) {
+// --- Вспомогательный компонент: перелететь к месту превышения (Б11). ---
+// Каждый клик по строке списка даёт новый объект focus — по нему
+// и понимаем, что перелёт нужен (даже если строка та же).
+function FlyToFocus({ focus }) {
+  const map = useMap()
+  const flownFor = useRef(null)
+
+  useEffect(() => {
+    if (!focus || flownFor.current === focus) return
+    flownFor.current = focus
+    map.flyTo([focus.lat, focus.lon], Math.max(map.getZoom(), FOCUS_ZOOM), { duration: 0.8 })
+  }, [map, focus])
+
+  return null
+}
+
+// --- Вспомогательный компонент: клик по пустому месту карты. ---
+// Подключается, только пока есть выделение места: клик убирает кольцо.
+function ClearFocusOnClick({ onClear }) {
+  useMapEvents({ click: onClear })
+  return null
+}
+
+function LiveMap({
+  operators,
+  selectedId,
+  onSelect,
+  track,
+  threshold,
+  unseenIds,
+  focus,
+  onClearFocus,
+}) {
   const { t } = useTranslation()
 
+  // Карточка оператора (Б7): session_id или null — карточка закрыта.
+  const [cardId, setCardId] = useState(null)
   // Подсказка точки маршрута (Г4): { sessionId, point } или null.
   const [trackPoint, setTrackPoint] = useState(null)
 
@@ -108,6 +156,8 @@ function LiveMap({ operators, selectedId, onSelect, track, threshold }) {
     .filter((op) => op.pos != null)
   const positions = placed.map((op) => [op.pos.lat, op.pos.lon])
   const selected = placed.find((op) => op.session.session_id === selectedId)
+  // Оператор открытой карточки (если он ещё на карте: мог закончить смену).
+  const cardOp = placed.find((op) => op.session.session_id === cardId)
 
   // Точки маршрута с координатами (без GPS — пропускаем).
   const trackPoints = (track ?? []).filter((p) => p.lat != null && p.lon != null)
@@ -119,6 +169,22 @@ function LiveMap({ operators, selectedId, onSelect, track, threshold }) {
     { id: 'points', label: t('map.layers.points') },
   ]
 
+  // Б10. Кнопка «Показати всіх» — в панели карты. map — карта Leaflet
+  // (её даёт MapFrame); пока карты нет или нет операторов, кнопка неактивна.
+  function showAllButton(map) {
+    return (
+      <Button
+        size="xs"
+        variant="default"
+        leftSection={<IconUsersGroup size={14} />}
+        disabled={!map || positions.length === 0}
+        onClick={() => map.fitBounds(positions, FIT_OPTIONS)}
+      >
+        {t('map.showAll')}
+      </Button>
+    )
+  }
+
   return (
     <MapFrame
       storageKey="gv-map-live"
@@ -127,6 +193,7 @@ function LiveMap({ operators, selectedId, onSelect, track, threshold }) {
       layers={layers}
       threshold={threshold}
       showNoData
+      panelExtra={showAllButton}
     >
       {/* MapFrame вызывает эту функцию и рисует то, что она вернёт.
           layers — какие шары включены, restored — вид взят из памяти. */}
@@ -139,6 +206,8 @@ function LiveMap({ operators, selectedId, onSelect, track, threshold }) {
             lat={selected?.pos.lat}
             lon={selected?.pos.lon}
           />
+          <FlyToFocus focus={focus} />
+          {focus && <ClearFocusOnClick onClear={onClearFocus} />}
 
           {/* ---- Маршрут выбранного (шар «Маршрут») ----
               Рисуем ДО кружков операторов, чтобы кружки были поверх линии. */}
@@ -178,32 +247,38 @@ function LiveMap({ operators, selectedId, onSelect, track, threshold }) {
               const id = op.session.session_id
               const isSelected = id === selectedId
               return (
-                // key — уникальный ключ каждого элемента списка: по нему React
-                // понимает, какой кружок изменился, а какой новый.
-                // Состояние входит в ключ: Leaflet не умеет менять класс (цвет)
-                // у готового кружка, поэтому при смене состояния кружок
-                // создаётся заново — уже нужного цвета.
-                <CircleMarker
-                  key={`${id}-${op.state}`}
-                  center={[op.pos.lat, op.pos.lon]}
-                  radius={isSelected ? 12 : 8}
-                  // pathOptions — вид кружка: белая обводка; заливка — из CSS по классу.
-                  pathOptions={{
-                    className: stateClass(op.state),
-                    color: '#ffffff',
-                    weight: isSelected ? 3 : 2,
-                    fillOpacity: 1,
+                // Кружок оператора и (если нужно) кольцо — см. OperatorMarkers ниже.
+                <OperatorMarkers
+                  key={id}
+                  op={op}
+                  isSelected={isSelected}
+                  pulse={unseenIds.has(id)}
+                  onClick={() => {
+                    onSelect(id)
+                    setCardId(id)
                   }}
-                  // eventHandlers — реакции на события карты: клик по кружку.
-                  eventHandlers={{ click: () => onSelect(id) }}
-                >
-                  {/* Подпись при наведении мыши: имя оператора */}
-                  <Tooltip direction="top" offset={[0, -8]}>
-                    {op.session.user_name}
-                  </Tooltip>
-                </CircleMarker>
+                />
               )
             })}
+
+          {/* ---- Кольцо-выделение места превышения (Б11) ---- */}
+          {focus && (
+            <CircleMarker
+              center={[focus.lat, focus.lon]}
+              radius={20}
+              pathOptions={{ className: 'gv-focus', weight: 3, fill: false }}
+              interactive={false}
+            />
+          )}
+
+          {/* ---- Карточка оператора (Б7) ----
+              Отдельная подсказка, а не «приклеенная» к кружку: кружок
+              создаётся заново при смене цвета (key), и приклеенная
+              подсказка закрылась бы. Эта же следует за оператором
+              и обновляет данные по мере прихода измерений. */}
+          {visible.operators && cardOp && (
+            <OperatorCard op={cardOp} threshold={threshold} onClose={() => setCardId(null)} />
+          )}
 
           {/* ---- Подсказка точки маршрута (Г4) ----
               Только для маршрута того оператора, который сейчас выбран. */}
@@ -218,6 +293,51 @@ function LiveMap({ operators, selectedId, onSelect, track, threshold }) {
         </>
       )}
     </MapFrame>
+  )
+}
+
+// --- Кружок оператора (и пульсирующее кольцо, если нужно). ---
+//   op         — { session, state, pos };
+//   isSelected — выбран ли (крупнее, толще обводка);
+//   pulse      — есть непросмотренное превышение (Б5);
+//   onClick    — клик по кружку.
+function OperatorMarkers({ op, isSelected, pulse, onClick }) {
+  const id = op.session.session_id
+  return (
+    <>
+      {/* Пульсирующее кольцо — под кружком, клики не ловит. */}
+      {pulse && (
+        <CircleMarker
+          center={[op.pos.lat, op.pos.lon]}
+          radius={14}
+          pathOptions={{ className: 'gv-pulse', weight: 3, fill: false }}
+          interactive={false}
+        />
+      )}
+      {/* Состояние входит в ключ: Leaflet не умеет менять класс (цвет)
+          у готового кружка, поэтому при смене состояния кружок
+          создаётся заново — уже нужного цвета. */}
+      <CircleMarker
+        key={`${id}-${op.state}`}
+        center={[op.pos.lat, op.pos.lon]}
+        radius={isSelected ? 12 : 8}
+        // pathOptions — вид кружка: белая обводка; заливка — из CSS по классу.
+        pathOptions={{
+          className: stateClass(op.state),
+          color: '#ffffff',
+          weight: isSelected ? 3 : 2,
+          fillOpacity: 1,
+        }}
+        // Клик не передаётся карте: иначе карта закрыла бы карточку.
+        bubblingMouseEvents={false}
+        eventHandlers={{ click: onClick }}
+      >
+        {/* Подпись при наведении мыши: имя оператора */}
+        <Tooltip direction="top" offset={[0, -8]}>
+          {op.session.user_name}
+        </Tooltip>
+      </CircleMarker>
+    </>
   )
 }
 

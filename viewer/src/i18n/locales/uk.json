@@ -8,7 +8,8 @@
     "exceedances": "Перевищення",
     "openSearch": "Відкрити пошук",
     "openLive": "Відкрити Live",
-    "logout": "Вийти"
+    "logout": "Вийти",
+    "noExceedances": "Перевищень немає"
   },
   "loading": {
     "checking": "Перевірка входу…",
@@ -43,7 +44,14 @@
     "route": "Маршрут",
     "period30m": "30 хв",
     "period1h": "1 год",
-    "periodAll": "Уся зміна"
+    "periodAll": "Уся зміна",
+    "card": {
+      "device": "Прилад",
+      "started": "Початок зміни",
+      "level": "Поточний рівень",
+      "max": "Максимум за зміну",
+      "lastTime": "Останнє вимірювання"
+    }
   },
   "pages": {
     "search": {
@@ -157,7 +165,8 @@
       "below": "до {{value}}",
       "between": "{{from}} – {{to}}",
       "above": "понад {{value}}",
-      "noData": "немає даних"
-    }
+            "noData": "немає даних"
+    },
+    "showAll": "Показати всіх"
   }
 }

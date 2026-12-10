@@ -7,3 +7,30 @@
 .gv-track {
   stroke: var(--mantine-primary-color-filled);
 }
+
+/* Пульсирующее кольцо: у оператора есть непросмотренное превышение (Б5).
+   Кольцо «расходится» от кружка и тает, раз в 1,6 секунды.
+   transform-box и transform-origin — масштабировать кольцо от его
+   собственного центра, а не от угла карты. */
+.gv-pulse {
+  stroke: var(--gv-level-danger);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gv-pulse 1.6s ease-out infinite;
+}
+
+@keyframes gv-pulse {
+  from {
+    transform: scale(0.7);
+    stroke-opacity: 1;
+  }
+  to {
+    transform: scale(1.8);
+    stroke-opacity: 0;
+  }
+}
+
+/* Кольцо-выделение места, выбранного в списке превышений (Б11). */
+.gv-focus {
+  stroke: var(--mantine-primary-color-filled);
+}

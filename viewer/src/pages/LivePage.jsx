@@ -4,8 +4,14 @@
 //
 // Данные приходят в реальном времени (хук useLiveData: снимок +
 // поток). У выбранного оператора на карте — маршрут (хук useTrack).
+//
+// Превышения (Б5, Б11): эпизоды считает useLiveData, а экран передаёт
+// их в хранилище exceedStore — оттуда их берёт колокольчик в шапке.
+// Обратно из хранилища приходят: что уже просмотрено (у операторов
+// с непросмотренным превышением на карте пульсирует кольцо) и
+// выбранное в списке место (карта перелетает к нему).
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Box,
   Flex,
@@ -26,6 +32,12 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/useAuth.js'
 import { operatorState, OPERATOR_STATE } from '../live/operators.js'
 import { useLiveData } from '../live/useLiveData.js'
+import {
+  useExceeds,
+  publishExceeds,
+  resetExceeds,
+  clearExceedFocus,
+} from '../live/exceedStore.js'
 import { useTrack } from '../live/useTrack.js'
 import { useNow } from '../live/useNow.js'
 import OperatorList from '../components/live/OperatorList.jsx'
@@ -47,8 +59,27 @@ function LivePage() {
   const { t } = useTranslation()
   const { settings } = useAuth() // settings.threshold — действующий порог
 
-  // Данные в реальном времени.
-  const { sessions, trails, offsetMs, error, loading, reload } = useLiveData()
+  // Данные в реальном времени (порог нужен для эпизодов превышений).
+  const { sessions, trails, exceeds, offsetMs, error, loading, reload } = useLiveData(
+    settings.threshold,
+  )
+
+  // Список превышений изменился — отдать его колокольчику в шапке.
+  // publishExceeds — не setState React, а запись во внешнее хранилище,
+  // поэтому вызывать её в useEffect можно.
+  useEffect(() => {
+    publishExceeds(exceeds)
+  }, [exceeds])
+
+  // Ушли с экрана Live — список превышений очистить.
+  // Функция, которую возвращает useEffect, вызывается при уходе с экрана.
+  useEffect(() => resetExceeds, [])
+
+  // Что уже просмотрено и куда показать (клик по строке списка).
+  const { list: exceedList, seen, focus } = useExceeds()
+  // Сессии с непросмотренными превышениями: list.slice(seen) — эпизоды
+  // после просмотренных. Set — «набор» без повторов, has() — есть ли в нём.
+  const unseenIds = new Set(exceedList.slice(seen).map((e) => e.session_id))
 
   // Текущее время, обновляется каждые 15 секунд.
   const now = useNow(CLOCK_TICK_MS)
@@ -152,6 +183,9 @@ function LivePage() {
           onSelect={setSelectedId}
           track={trackPoints}
           threshold={settings.threshold}
+          unseenIds={unseenIds}
+          focus={focus}
+          onClearFocus={clearExceedFocus}
         />
       </Box>
     </Flex>

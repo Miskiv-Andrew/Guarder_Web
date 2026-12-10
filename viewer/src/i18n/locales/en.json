@@ -8,7 +8,8 @@
     "exceedances": "Exceedances",
     "openSearch": "Open search",
     "openLive": "Open Live",
-    "logout": "Log out"
+    "logout": "Log out",
+    "noExceedances": "No exceedances"
   },
   "loading": {
     "checking": "Checking sign-in…",
@@ -43,7 +44,14 @@
     "route": "Route",
     "period30m": "30 min",
     "period1h": "1 h",
-    "periodAll": "Whole shift"
+    "periodAll": "Whole shift",
+    "card": {
+      "device": "Device",
+      "started": "Shift started",
+      "level": "Current level",
+      "max": "Shift maximum",
+      "lastTime": "Last measurement"
+    }
   },
   "pages": {
     "search": {
@@ -158,6 +166,7 @@
       "between": "{{from}} – {{to}}",
       "above": "above {{value}}",
       "noData": "no data"
-    }
+    },
+    "showAll": "Show all"
   }
 }

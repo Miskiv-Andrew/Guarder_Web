@@ -1,10 +1,10 @@
 // Общая шапка приложения. Показывается на экранах Live и Поиск (на экране входа её нет).
 // Все тексты берутся из файлов переводов через функцию t('ключ').
 
-import { Group, Title, Text, Button, ActionIcon, Indicator, Tooltip, ColorSwatch } from '@mantine/core'
+import { Group, Title, Text, Button, ActionIcon, Tooltip, ColorSwatch } from '@mantine/core'
 
 // Значки из библиотеки Tabler Icons. Каждый значок — это React-компонент.
-import { IconBell, IconLogout, IconExternalLink, IconRadar } from '@tabler/icons-react'
+import { IconLogout, IconExternalLink, IconRadar } from '@tabler/icons-react'
 
 // useLocation — «хук» React Router: возвращает текущий адрес.
 // Хук — специальная функция React, имя всегда начинается с use.
@@ -15,6 +15,9 @@ import { useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 
 import LanguageSwitcher from './LanguageSwitcher.jsx'
+
+// Колокольчик превышений со списком (Б5, Б11)
+import ExceedBell from './ExceedBell.jsx'
 
 
 // useAuth — кто вошёл и функция выхода (см. src/auth)
@@ -46,9 +49,6 @@ function Header() {
 
   // Есть ли связь с сервером (Б6): меняют apiRequest и поток live.
   const isConnected = useConnected()
-
-  // ВРЕМЕННАЯ заглушка: счётчик новых превышений (Б5) — на этапе превышений.
-  const exceedCount = 3
 
   // Кнопка «Вийти»: logout() сообщает серверу, стирает токен
   // и выводит из всех вкладок. На экран входа переводить не нужно:
@@ -88,24 +88,9 @@ function Header() {
           </Text>
         </Group>
 
-        {/* Колокольчик превышений (Б5, Б11).
-            Indicator с label — красный кружок с числом в углу колокольчика.
-            disabled={exceedCount === 0} — если превышений нет, кружок не показывать.
-            Tooltip — подсказка при наведении мыши. */}
-        <Tooltip label={t('header.exceedances')}>
-          <Indicator
-            label={exceedCount}
-            size={18}
-            color="var(--gv-level-danger)"
-            disabled={exceedCount === 0}
-          >
-            {/* ActionIcon — кнопка-значок. variant="default" — с рамкой.
-                Пока по клику ничего не происходит: список превышений сделаем на этапе 5 */}
-            <ActionIcon variant="default" size="lg" aria-label={t('header.exceedances')}>
-              <IconBell size={20} />
-            </ActionIcon>
-          </Indicator>
-        </Tooltip>
+        {/* Колокольчик превышений (Б5, Б11) — только на Live:
+            превышения считает экран Live, на «Пошук» их нет. */}
+        {isLive && <ExceedBell />}
 
         {/* Кнопка открытия другого режима В НОВОЙ ВКЛАДКЕ (Е2).
             component="a" — кнопка Mantine работает как обычная HTML-ссылка <a>.
